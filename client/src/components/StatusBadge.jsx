@@ -1,0 +1,16 @@
+const COLORS = {
+  Draft: { bg: '#f1eff5', text: '#625b72' },
+  Issued: { bg: '#e8f7ee', text: '#17633f' },
+  Paid: { bg: '#e8f0fd', text: '#1d4fbf' },
+  Cancelled: { bg: '#fdecea', text: '#b3261e' },
+};
+
+export default function StatusBadge({ status }) {
+  const c = COLORS[status] || COLORS.Draft;
+  return (
+    <span className="badge status-badge" style={{ background: c.bg, color: c.text }}>
+      <span className="status-dot" />
+      {status}
+    </span>
+  );
+}

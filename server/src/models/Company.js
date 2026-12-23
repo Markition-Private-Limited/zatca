@@ -1,0 +1,50 @@
+import mongoose from 'mongoose';
+
+const addressSchema = new mongoose.Schema(
+  {
+    buildingNumber: { type: String, trim: true, default: '' },
+    streetName: { type: String, trim: true, default: '' },
+    district: { type: String, trim: true, default: '' },
+    city: { type: String, trim: true, default: '' },
+    postalCode: { type: String, trim: true, default: '' },
+    additionalNumber: { type: String, trim: true, default: '' },
+    country: { type: String, trim: true, default: 'SA' },
+  },
+  { _id: false }
+);
+
+function isCompleteAddress(address) {
+  if (!address) return false;
+  const required = ['buildingNumber', 'streetName', 'district', 'city', 'postalCode', 'additionalNumber'];
+  return required.every((field) => Boolean(address[field] && address[field].trim().length > 0));
+}
+
+const companySchema = new mongoose.Schema(
+  {
+    ownerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    legalNameEn: { type: String, trim: true, default: '' },
+    legalNameAr: { type: String, trim: true, default: '' },
+    vatNumber: { type: String, trim: true, default: '' },
+    crNumber: { type: String, trim: true, default: '' },
+    address: { type: addressSchema, default: () => ({}) },
+    trialStartedAt: { type: Date, default: Date.now },
+    trialEndsAt: { type: Date, required: true },
+  },
+  { timestamps: true }
+);
+
+companySchema.methods.isProfileComplete = function isProfileComplete() {
+  return Boolean(
+    this.legalNameEn &&
+      this.legalNameAr &&
+      this.vatNumber &&
+      this.crNumber &&
+      isCompleteAddress(this.address)
+  );
+};
+
+companySchema.methods.isTrialActive = function isTrialActive() {
+  return this.trialEndsAt && this.trialEndsAt.getTime() > Date.now();
+};
+
+export const Company = mongoose.model('Company', companySchema);

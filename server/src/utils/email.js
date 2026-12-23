@@ -1,0 +1,59 @@
+import nodemailer from 'nodemailer';
+
+let transporter;
+
+function getTransporter() {
+  if (transporter) return transporter;
+
+  if (process.env.SMTP_HOST) {
+    transporter = nodemailer.createTransport({
+      host: process.env.SMTP_HOST,
+      port: Number(process.env.SMTP_PORT) || 587,
+      auth: process.env.SMTP_USER
+        ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }
+        : undefined,
+    });
+  } else {
+    // Dev fallback: logs the email to the console instead of sending it.
+    transporter = {
+      sendMail: async (opts) => {
+        console.log('--- EMAIL (dev stream) ---');
+        console.log('To:', opts.to);
+        console.log('Subject:', opts.subject);
+        console.log(opts.text || opts.html);
+        console.log('---------------------------');
+      },
+    };
+  }
+
+  return transporter;
+}
+
+export async function sendEmail({ to, subject, text, html }) {
+  const t = getTransporter();
+  await t.sendMail({ from: process.env.EMAIL_FROM, to, subject, text, html });
+}
+
+export async function sendAccountLockedEmail(ownerEmail, lockedUserEmail) {
+  await sendEmail({
+    to: ownerEmail,
+    subject: 'Account locked due to repeated failed logins',
+    text: `The account for ${lockedUserEmail} has been temporarily locked after too many failed login attempts.`,
+  });
+}
+
+export async function sendPasswordResetEmail(toEmail, resetUrl) {
+  await sendEmail({
+    to: toEmail,
+    subject: 'Reset your password',
+    text: `Reset your password using this link (expires soon): ${resetUrl}`,
+  });
+}
+
+export async function sendInviteEmail(toEmail, acceptUrl, role) {
+  await sendEmail({
+    to: toEmail,
+    subject: 'You have been invited to join a company workspace',
+    text: `You have been invited as ${role}. Accept your invite here: ${acceptUrl}`,
+  });
+}
