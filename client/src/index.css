@@ -24,6 +24,13 @@
   box-sizing: border-box;
 }
 
+/* always show the scrollbar track, so short and long pages line up when you switch;
+   the gutter keeps that space while the phone menu locks scrolling */
+html {
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
+}
+
 body {
   font-family: 'Inter', system-ui, sans-serif;
   background: var(--bg);
@@ -295,12 +302,26 @@ button.secondary:hover:not(:disabled) {
 }
 
 .sidebar-nav {
+  position: relative;
+  isolation: isolate;
   margin-top: 20px;
   padding: 0 14px;
   display: flex;
   flex-direction: column;
   gap: 20px;
   min-height: 0;
+}
+
+/* one highlight that glides to the open page's item; AppShell positions it */
+.nav-highlight {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 14px;
+  right: 14px;
+  border-radius: 8px;
+  background: var(--purple-tint);
+  transition: transform 0.28s cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 .nav-group-label {
@@ -363,14 +384,26 @@ button.secondary:hover:not(:disabled) {
 }
 
 .nav-item.active {
-  background: var(--purple-tint);
   color: var(--purple);
   font-weight: 600;
 }
 
 .nav-item.active:hover {
-  background: var(--purple-tint);
+  background: none;
   color: var(--purple);
+}
+
+.sidebar-nav .nav-item {
+  transition: color 0.16s ease, transform 0.12s ease-out;
+}
+
+.sidebar-nav .nav-item:active {
+  transform: scale(0.98);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-highlight { transition: none; }
+  .sidebar-nav .nav-item:active { transform: none; }
 }
 
 .sidebar-spacer {

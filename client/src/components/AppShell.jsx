@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigationType } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { NAV_SECTIONS } from '../access.js';
+import { cascadeIn, moveHighlight } from '../pageMotion.js';
 import {
   IconDashboard,
   IconInvoices,
@@ -56,6 +57,28 @@ export default function AppShell({ children, breadcrumb }) {
     };
   }, [menuOpen]);
 
+  const navRef = useRef(null);
+  const mainRef = useRef(null);
+  const shownPath = useRef(location.pathname);
+  const navigationType = useNavigationType();
+
+  useLayoutEffect(() => {
+    const switched = shownPath.current !== location.pathname;
+    shownPath.current = location.pathname;
+    moveHighlight(navRef.current, switched);
+    if (!switched) return;
+    // start each page at the top; Back and Forward keep the position the browser restores
+    if (navigationType !== 'POP') window.scrollTo(0, 0);
+    cascadeIn(mainRef.current.querySelector('.content'));
+  }, [location.pathname, navigationType]);
+
+  // the items move when the window height or font changes, so keep the highlight on its item
+  useEffect(() => {
+    const observer = new ResizeObserver(() => moveHighlight(navRef.current, false));
+    observer.observe(navRef.current);
+    return () => observer.disconnect();
+  }, []);
+
   return (
     <div className="app-shell">
       {menuOpen && <div className="sidebar-backdrop" onClick={() => setMenuOpen(false)} />}
@@ -80,7 +103,8 @@ export default function AppShell({ children, breadcrumb }) {
           </div>
         </div>
 
-        <nav className="sidebar-nav">
+        <nav className="sidebar-nav" ref={navRef}>
+          <div className="nav-highlight" aria-hidden="true" />
           {NAV_SECTIONS.map((section) => {
             const items = section.items.filter((i) => {
               if (i.roles) return i.roles.includes(user.role);
@@ -132,7 +156,7 @@ export default function AppShell({ children, breadcrumb }) {
         </div>
       </aside>
 
-      <div className="main-area">
+      <div className="main-area" ref={mainRef}>
         <div className="topbar">
           <button
             type="button"
