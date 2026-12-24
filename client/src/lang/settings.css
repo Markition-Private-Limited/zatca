@@ -25,4 +25,4 @@
 @media (max-width: 640px) { .reports table { min-width: 700px; } }
 
 /* the Phase 2 message is longer than a phone's line */
-.toast.info .ar { display: inline-block; white-space: normal; text-align: start; }
+.toast.info .ar { display: inline-block; white-space: normal; text-align: left; }

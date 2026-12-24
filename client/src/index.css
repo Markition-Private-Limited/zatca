@@ -49,7 +49,7 @@ h1, h2, h3 {
 
 /* letter spacing would pull the joined Arabic letters apart */
 .ar { font-family: 'Noto Sans Arabic', Inter, sans-serif; unicode-bidi: isolate; letter-spacing: normal; }
-.bi-lines .ar { display: block; text-align: start; }
+.bi-lines .ar { display: block; text-align: left; }
 .empty-state .bi-lines .ar { text-align: center; }
 
 .page-title-ar { margin: 0; font-size: 18px; font-weight: 600; color: var(--text-muted); }
@@ -1343,7 +1343,7 @@ td {
 @media (max-width: 760px), (min-width: 901px) and (max-width: 980px) {
   .breadcrumb { line-height: 17px; }
   .breadcrumb-root, .topbar span[aria-hidden] { display: none; }
-  .topbar :is(.breadcrumb, .badge) .ar { display: block; font-size: 11px; line-height: 15px; text-align: start; }
+  .topbar :is(.breadcrumb, .badge) .ar { display: block; font-size: 11px; line-height: 15px; text-align: left; }
   .topbar .badge { padding: 2px 10px; border-radius: 8px; }
 }
 
@@ -1440,7 +1440,7 @@ td {
 
 /* two by two on tablets, so no stat card is left alone on a row */
 @media (min-width: 561px) and (max-width: 1100px) { .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 560px) { .catalog td:nth-child(3) .sub .ar { margin-inline-start: auto; } }
+@media (max-width: 560px) { .catalog td:nth-child(3) .sub .ar { margin-left: auto; } }
 
 /* touch: swiping the dimmed area or the menu's ends must not scroll the page */
 .sidebar-backdrop { touch-action: none; }

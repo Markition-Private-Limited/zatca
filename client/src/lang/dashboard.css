@@ -14,7 +14,7 @@
 .stat-card { container-type: inline-size; }
 @container (max-width: 218px) {
   .stat-label span[aria-hidden] { display: none; }
-  .stat-label span[aria-hidden] + .ar { display: block; line-height: 18px; text-align: start; }
+  .stat-label span[aria-hidden] + .ar { display: block; line-height: 18px; text-align: left; }
 }
 
 /* above the two lines of the axis, and no wider than the chart */
