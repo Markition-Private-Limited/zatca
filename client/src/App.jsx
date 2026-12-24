@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { AuthProvider, useAuth } from './context/AuthContext.jsx';
+import { AuthProvider, useAuth, PREVIEW_USER } from './context/AuthContext.jsx';
 import { DemoDataProvider } from './context/DemoDataContext.jsx';
 import AppShell from './components/AppShell.jsx';
 import { canAccessRoute } from './access.js';
@@ -13,6 +13,7 @@ import CompanySetup from './pages/CompanySetup.jsx';
 import Team from './pages/Team.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import Invoices from './pages/Invoices.jsx';
+import NewInvoice from './pages/NewInvoice.jsx';
 import Customers from './pages/Customers.jsx';
 import Items from './pages/Items.jsx';
 import Reports from './pages/Reports.jsx';
@@ -35,14 +36,17 @@ function RequireAuth({ children, breadcrumb }) {
   return <AppShell breadcrumb={breadcrumb}>{children}</AppShell>;
 }
 
+// In local preview mode the sign-in pages go straight to the dashboard.
+const signedOut = (page) => (PREVIEW_USER ? <Navigate to="/" replace /> : page);
+
 function AppRoutes() {
   return (
     <Routes>
-      <Route path="/signup" element={<Signup />} />
-      <Route path="/login" element={<Login />} />
-      <Route path="/forgot-password" element={<ForgotPassword />} />
-      <Route path="/reset-password" element={<ResetPassword />} />
-      <Route path="/accept-invite" element={<AcceptInvite />} />
+      <Route path="/signup" element={signedOut(<Signup />)} />
+      <Route path="/login" element={signedOut(<Login />)} />
+      <Route path="/forgot-password" element={signedOut(<ForgotPassword />)} />
+      <Route path="/reset-password" element={signedOut(<ResetPassword />)} />
+      <Route path="/accept-invite" element={signedOut(<AcceptInvite />)} />
 
       <Route
         path="/"
@@ -57,6 +61,14 @@ function AppRoutes() {
         element={
           <RequireAuth breadcrumb="Invoices">
             <Invoices />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/invoices/new"
+        element={
+          <RequireAuth breadcrumb="New invoice">
+            <NewInvoice />
           </RequireAuth>
         }
       />
@@ -108,6 +120,7 @@ function AppRoutes() {
           </RequireAuth>
         }
       />
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 }

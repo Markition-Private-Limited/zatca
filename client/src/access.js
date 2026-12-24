@@ -13,7 +13,7 @@ export const ROLES = {
 // Screens a cashier can reach at all. Everything else is hidden from nav and
 // redirected away from if typed directly in the URL (cashier must never reach
 // settings, billing, user management, or other screens per Module 1).
-const CASHIER_ALLOWED = ['/', '/invoices'];
+const CASHIER_ALLOWED = ['/', '/invoices', '/invoices/new'];
 
 export function isViewer(role) {
   return role === ROLES.VIEWER;

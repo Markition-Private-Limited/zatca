@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { IconChevronDown, IconCheck } from './icons.jsx';
 
 // options: strings, or { value, label } objects
-export default function Dropdown({ options, value, onChange, label, icon }) {
+export default function Dropdown({ options, value, onChange, label, icon, placeholder }) {
   const items = options.map((o) => (typeof o === 'string' ? { value: o, label: o } : o));
   const selected = items.findIndex((o) => o.value === value);
   const id = useId();
@@ -18,7 +18,7 @@ export default function Dropdown({ options, value, onChange, label, icon }) {
   }, [open]);
 
   const show = () => {
-    setActive(selected);
+    setActive(Math.max(selected, 0));
     setOpen(true);
   };
 
@@ -43,7 +43,7 @@ export default function Dropdown({ options, value, onChange, label, icon }) {
     }
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      choose(items[active]);
+      if (items[active]) choose(items[active]);
     }
   };
 
@@ -62,7 +62,7 @@ export default function Dropdown({ options, value, onChange, label, icon }) {
         onKeyDown={onKeyDown}
       >
         {icon}
-        <span>{items[selected]?.label}</span>
+        <span>{items[selected]?.label ?? placeholder}</span>
         <IconChevronDown className="period-chevron" />
       </button>
 

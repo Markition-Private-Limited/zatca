@@ -1,11 +1,10 @@
 import { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useDemoData, INVOICE_STATUSES, INVOICE_TYPES } from '../context/DemoDataContext.jsx';
 import InvoiceTable from '../components/InvoiceTable.jsx';
 import Dropdown from '../components/Dropdown.jsx';
 import { IconPlus, IconSearch, IconDownload } from '../components/icons.jsx';
-import InvoiceModal from '../components/InvoiceModal.jsx';
 import { isViewer } from '../access.js';
 
 export default function Invoices() {
@@ -17,7 +16,7 @@ export default function Invoices() {
   const [type, setType] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
-  const [showModal, setShowModal] = useState(false);
+  const navigate = useNavigate();
 
   const readOnly = isViewer(user.role);
   const companyComplete = user.company.isProfileComplete;
@@ -33,8 +32,9 @@ export default function Invoices() {
     if (search && !`${inv.number} ${inv.customerName}`.toLowerCase().includes(search.toLowerCase())) return false;
     if (status && inv.status !== status) return false;
     if (type && inv.type !== type) return false;
-    if (from && new Date(inv.issueDate) < new Date(from)) return false;
-    if (to && new Date(inv.issueDate) > new Date(to)) return false;
+    const day = inv.issueDate.slice(0, 10); // whole days, so the "to" date is included
+    if (from && day < from) return false;
+    if (to && day > to) return false;
     return true;
   });
 
@@ -53,7 +53,7 @@ export default function Invoices() {
             className="new-invoice"
             disabled={readOnly || !companyComplete}
             title={!companyComplete ? 'Complete your company profile before creating invoices.' : ''}
-            onClick={() => setShowModal(true)}
+            onClick={() => navigate('/invoices/new')}
           >
             <IconPlus /> New invoice
           </button>
@@ -124,7 +124,6 @@ export default function Invoices() {
       </section>
       <p className="prototype-note">Sample data and changes are only kept for this session.</p>
 
-      {showModal && <InvoiceModal onClose={() => setShowModal(false)} />}
     </div>
   );
 }

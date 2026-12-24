@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { NAV_SECTIONS } from '../access.js';
@@ -12,6 +13,7 @@ import {
   IconTeam,
   IconHelp,
   IconBell,
+  IconMenu,
 } from './icons.jsx';
 
 const ICONS = {
@@ -35,10 +37,33 @@ function initials(name) {
 export default function AppShell({ children, breadcrumb }) {
   const { user, logout } = useAuth();
   const location = useLocation();
+  const [menuOpen, setMenuOpen] = useState(false); // slide-out menu on small screens
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e) => e.key === 'Escape' && setMenuOpen(false);
+    // freeze the page behind the menu, and close it if the window grows to desktop size
+    const root = document.documentElement;
+    root.style.overflow = 'hidden';
+    const desktop = window.matchMedia('(min-width: 901px)');
+    const onResize = () => desktop.matches && setMenuOpen(false);
+    document.addEventListener('keydown', onKey);
+    desktop.addEventListener('change', onResize);
+    return () => {
+      root.style.overflow = '';
+      document.removeEventListener('keydown', onKey);
+      desktop.removeEventListener('change', onResize);
+    };
+  }, [menuOpen]);
 
   return (
     <div className="app-shell">
-      <aside className="sidebar">
+      {menuOpen && <div className="sidebar-backdrop" onClick={() => setMenuOpen(false)} />}
+      <aside
+        id="sidebar"
+        className={`sidebar${menuOpen ? ' open' : ''}`}
+        onClick={(e) => e.target.closest('a') && setMenuOpen(false)}
+      >
         <div className="brand">
           <div className="brand-mark">Z</div>
           <div style={{ minWidth: 0 }}>
@@ -73,7 +98,7 @@ export default function AppShell({ children, breadcrumb }) {
                       <Link
                         key={item.to}
                         to={item.to}
-                        className={`nav-item${location.pathname === item.to ? ' active' : ''}`}
+                        className={`nav-item${location.pathname === item.to || (item.to !== '/' && location.pathname.startsWith(`${item.to}/`)) ? ' active' : ''}`}
                       >
                         {Icon && <Icon />}
                         {item.label}
@@ -109,6 +134,16 @@ export default function AppShell({ children, breadcrumb }) {
 
       <div className="main-area">
         <div className="topbar">
+          <button
+            type="button"
+            className="menu-toggle"
+            aria-label="Open menu"
+            aria-controls="sidebar"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen(true)}
+          >
+            <IconMenu />
+          </button>
           <span className="breadcrumb">
             Workspace {breadcrumb && <> &gt; <strong>{breadcrumb}</strong></>}
           </span>

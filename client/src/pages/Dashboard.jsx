@@ -1,12 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useDemoData } from '../context/DemoDataContext.jsx';
 import Dropdown from '../components/Dropdown.jsx';
 import RecentInvoices from '../components/RecentInvoices.jsx';
 import SalesVatChart from '../components/SalesVatChart.jsx';
-import InvoiceModal from '../components/InvoiceModal.jsx';
-import { IconShield, IconArrowRight, IconCalendar, IconPlus } from '../components/icons.jsx';
+import { IconShield, IconArrowRight, IconCalendar, IconPlus, IconWallet, IconPercent, IconDocument, IconUsers, IconTrend } from '../components/icons.jsx';
 
 const PERIODS = ['This month', 'Last month', 'Two months ago'];
 const MONTHS = ['Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'];
@@ -16,20 +15,24 @@ const DEMO_VAT_TREND = [2370, 3810, 4430, 4960, 4700, 6510];
 
 function StatCard({ icon, iconBg, iconColor, trend, label, value, unit, compare }) {
   return (
-    <div className="stat-card">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-        <div className="stat-icon" style={{ background: iconBg, color: iconColor }}>
+    <section className="stat-card">
+      <div className="stat-top">
+        <span className="stat-icon" style={{ background: iconBg, color: iconColor }}>
           {icon}
-        </div>
-        {trend && <span className="stat-trend">↗ {trend}</span>}
+        </span>
+        {trend && (
+          <span className="stat-trend">
+            <IconTrend /> {trend}
+          </span>
+        )}
       </div>
+      <h2 className="stat-label">{label}</h2>
       <div className="stat-value">
         {value}
         {unit && <span className="unit">{unit}</span>}
       </div>
-      <div className="stat-label">{label}</div>
-      {compare && <div className="stat-compare">{compare}</div>}
-    </div>
+      {compare && <p className="stat-compare">{compare}</p>}
+    </section>
   );
 }
 
@@ -37,7 +40,7 @@ export default function Dashboard() {
   const { user } = useAuth();
   const { invoices, customers } = useDemoData();
   const [period, setPeriod] = useState(PERIODS[0]);
-  const [showModal, setShowModal] = useState(false);
+  const navigate = useNavigate();
 
   const canCreateInvoice = ['owner', 'accountant', 'cashier'].includes(user.role);
   const firstName = user.email.split('@')[0];
@@ -66,7 +69,7 @@ export default function Dashboard() {
               className="new-invoice"
               disabled={!user.company.isProfileComplete}
               title={!user.company.isProfileComplete ? 'Complete your company profile first.' : ''}
-              onClick={() => setShowModal(true)}
+              onClick={() => navigate('/invoices/new')}
             >
               <IconPlus /> New invoice
             </button>
@@ -80,11 +83,11 @@ export default function Dashboard() {
         </div>
       )}
 
-      <div className="row" style={{ marginTop: 24 }}>
+      <div className="stat-grid">
         <StatCard
-          icon="💼"
-          iconBg="var(--purple-tint)"
-          iconColor="var(--purple)"
+          icon={<IconWallet />}
+          iconBg="#f0e9ff"
+          iconColor="#673acd"
           trend="+36.5%"
           value={totalSales.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           unit="SAR"
@@ -92,9 +95,9 @@ export default function Dashboard() {
           compare={`vs. ${(totalSales * 0.73).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} SAR prior month`}
         />
         <StatCard
-          icon="%"
-          iconBg="#e8f0fd"
-          iconColor="#2563eb"
+          icon={<IconPercent />}
+          iconBg="#e8f1ff"
+          iconColor="#315fa7"
           trend="+36.5%"
           value={totalVat.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           unit="SAR"
@@ -102,9 +105,9 @@ export default function Dashboard() {
           compare={`vs. ${(totalVat * 0.73).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} SAR prior month`}
         />
         <StatCard
-          icon="📄"
-          iconBg="#e8f7ee"
-          iconColor="#1a7a42"
+          icon={<IconDocument />}
+          iconBg="#e3f6f0"
+          iconColor="#207359"
           trend={scopedInvoices.length > 0 ? '+500.0%' : undefined}
           value={String(scopedInvoices.length)}
           label="Invoices issued"
@@ -112,9 +115,9 @@ export default function Dashboard() {
         />
         {user.role !== 'cashier' && (
           <StatCard
-            icon="👥"
-            iconBg="#fdecf2"
-            iconColor="#be185d"
+            icon={<IconUsers />}
+            iconBg="#fcecf4"
+            iconColor="#9b416b"
             trend="+25.0%"
             value={String(customers.length)}
             label="Active customers"
@@ -162,7 +165,6 @@ export default function Dashboard() {
       <RecentInvoices invoices={scopedInvoices} ownOnly={user.role === 'cashier'} />
       <p className="prototype-note">Sample data and changes are only kept for this session.</p>
 
-      {showModal && <InvoiceModal onClose={() => setShowModal(false)} />}
     </div>
   );
 }

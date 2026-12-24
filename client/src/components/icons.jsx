@@ -1,11 +1,8 @@
 const base = { width: 19, height: 19, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' };
 
 export const IconDashboard = (p) => (
-  <svg {...base} {...p}>
-    <rect x="3" y="3" width="8" height="8" rx="1.5" />
-    <rect x="13" y="3" width="8" height="5" rx="1.5" />
-    <rect x="13" y="11" width="8" height="10" rx="1.5" />
-    <rect x="3" y="14" width="8" height="7" rx="1.5" />
+  <svg {...base} strokeWidth={1.65} {...p}>
+    <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" />
   </svg>
 );
 
@@ -26,17 +23,14 @@ export const IconCustomers = (p) => (
 );
 
 export const IconItems = (p) => (
-  <svg {...base} {...p}>
-    <path d="M3.5 7.5 12 3l8.5 4.5L12 12 3.5 7.5Z" />
-    <path d="M3.5 7.5V16L12 20.5 20.5 16V7.5" />
-    <path d="M12 12v8.5" />
+  <svg {...base} strokeWidth={1.65} {...p}>
+    <path d="m12 3 9 5v8l-9 5-9-5V8zM3 8l9 5 9-5m-9 5v8M7.5 5.5l9 5" />
   </svg>
 );
 
 export const IconReports = (p) => (
-  <svg {...base} {...p}>
-    <path d="M4 21V9M12 21V3M20 21v-7" />
-    <path d="M2.5 21h19" />
+  <svg {...base} strokeWidth={1.65} {...p}>
+    <path d="M4 4v16h16M8 15v-4m5 4V7m5 8v-6" />
   </svg>
 );
 
@@ -142,5 +136,53 @@ export const IconTrash = (p) => (
 export const IconRestore = (p) => (
   <svg {...base} {...p}>
     <path d="M4 4v6h6M4.5 10a8 8 0 1 1 .5 6" />
+  </svg>
+);
+
+export const IconWallet = (p) => (
+  <svg {...base} strokeWidth={1.65} {...p}>
+    <path d="M3 6h16v14H3zM3 6l13-3v3m3 6h-5v4h5" />
+  </svg>
+);
+
+export const IconPercent = (p) => (
+  <svg {...base} strokeWidth={1.65} {...p}>
+    <path d="m5 19 14-14M9 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm10 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z" />
+  </svg>
+);
+
+export const IconDocument = (p) => (
+  <svg {...base} strokeWidth={1.65} {...p}>
+    <path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6M9 16h6" />
+  </svg>
+);
+
+export const IconUsers = (p) => (
+  <svg {...base} strokeWidth={1.65} {...p}>
+    <path d="M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2M19 21v-2a4 4 0 0 0-3-4M16 3a4 4 0 0 1 0 8M13.5 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z" />
+  </svg>
+);
+
+export const IconTrend = (p) => (
+  <svg {...base} strokeWidth={1.65} {...p}>
+    <path d="m3 16 6-6 4 4 7-8m-5 0h5v5" />
+  </svg>
+);
+
+export const IconBuilding = (p) => (
+  <svg {...base} strokeWidth={1.65} {...p}>
+    <path d="M4 21V4h10v17M14 9h6v12M3 21h18M8 8h2M8 12h2M8 16h2M17 13h.01M17 17h.01" />
+  </svg>
+);
+
+export const IconPerson = (p) => (
+  <svg {...base} strokeWidth={1.65} {...p}>
+    <path d="M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2" />
+  </svg>
+);
+
+export const IconMenu = (p) => (
+  <svg {...base} {...p}>
+    <path d="M4 7h16M4 12h16M4 17h16" />
   </svg>
 );
