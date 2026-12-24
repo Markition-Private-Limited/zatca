@@ -1,27 +1,12 @@
 import { useState } from 'react';
 import Modal from './Modal.jsx';
 import Dropdown from './Dropdown.jsx';
-import { Ar, Bi } from './Bilingual.jsx';
+import { Ar, Bi, CUSTOMER_TYPES, ID_TYPES } from './Bilingual.jsx';
 import { IconBuilding, IconPerson } from './icons.jsx';
 
 const TYPES = [
-  { value: 'B2B', icon: IconBuilding, en: 'Business (B2B)', ar: 'منشأة (B2B)', hintEn: 'Company — gets tax invoices', hintAr: 'شركة — تصدر لها فواتير ضريبية' },
-  { value: 'B2C', icon: IconPerson, en: 'Individual (B2C)', ar: 'فرد (B2C)', hintEn: 'Person — gets simplified invoices', hintAr: 'شخص — تصدر له فواتير ضريبية مبسطة' },
-];
-
-// ZATCA "other buyer ID" schemes
-const ID_TYPES = [
-  { value: 'CRN', en: 'Commercial registration (CR)', ar: 'السجل التجاري' },
-  { value: 'TIN', en: 'Tax identification number', ar: 'الرقم المميز' },
-  { value: 'MOM', en: 'Momrah license', ar: 'رخصة البلدية' },
-  { value: 'MLS', en: 'MHRSD license', ar: 'رخصة الموارد البشرية' },
-  { value: '700', en: '700 number', ar: 'الرقم الموحد 700' },
-  { value: 'SAG', en: 'MISA license', ar: 'رخصة الاستثمار' },
-  { value: 'NAT', en: 'National ID', ar: 'الهوية الوطنية' },
-  { value: 'GCC', en: 'GCC ID', ar: 'هوية خليجية' },
-  { value: 'IQA', en: 'Iqama', ar: 'الإقامة' },
-  { value: 'PAS', en: 'Passport', ar: 'جواز السفر' },
-  { value: 'OTH', en: 'Other ID', ar: 'هوية أخرى' },
+  { value: 'B2B', icon: IconBuilding, ...CUSTOMER_TYPES.B2B, hintEn: 'Company — gets tax invoices', hintAr: 'شركة — تصدر لها فواتير ضريبية' },
+  { value: 'B2C', icon: IconPerson, ...CUSTOMER_TYPES.B2C, hintEn: 'Person — gets simplified invoices', hintAr: 'شخص — تصدر له فواتير ضريبية مبسطة' },
 ];
 
 const BLANK = {
@@ -43,8 +28,8 @@ const Help = ({ en, ar }) => (
   </small>
 );
 
-export default function CustomerModal({ onClose, onAdd }) {
-  const [form, setForm] = useState(BLANK);
+export default function CustomerModal({ customer, onClose, onSave }) {
+  const [form, setForm] = useState({ ...BLANK, ...customer });
   const business = form.type === 'B2B';
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value });
   // a business without a VAT number must give another ID
@@ -52,15 +37,14 @@ export default function CustomerModal({ onClose, onAdd }) {
 
   const submit = (e) => {
     e.preventDefault();
-    const clean = Object.fromEntries(Object.entries(form).map(([k, v]) => [k, v.trim()]));
+    const clean = Object.fromEntries(Object.keys(BLANK).map((key) => [key, form[key].trim()]));
     if (!clean.name) return;
-    const address = [[clean.buildingNumber, clean.street].filter(Boolean).join(' '), clean.district].filter(Boolean).join(', ');
-    onAdd({ ...clean, address });
+    onSave(clean);
     onClose();
   };
 
   return (
-    <Modal title="Add customer" subtitle={<Ar>إضافة عميل</Ar>} onClose={onClose} wide>
+    <Modal title={customer ? 'Edit customer' : 'Add customer'} subtitle={<Ar>{customer ? 'تعديل العميل' : 'إضافة عميل'}</Ar>} onClose={onClose} wide>
       <form className="item-form customer-form" onSubmit={submit}>
         <fieldset className="span-2 type-cards">
           <legend><Bi en="Customer type" ar="نوع العميل" /></legend>
@@ -165,7 +149,7 @@ export default function CustomerModal({ onClose, onAdd }) {
             <Bi en="Cancel" ar="إلغاء" />
           </button>
           <button type="submit" className="save">
-            <Bi en="Add customer" ar="إضافة عميل" />
+            {customer ? <Bi en="Save changes" ar="حفظ التغييرات" /> : <Bi en="Add customer" ar="إضافة عميل" />}
           </button>
         </div>
       </form>

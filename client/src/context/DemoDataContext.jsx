@@ -1,16 +1,13 @@
 import { createContext, useContext, useState } from 'react';
 import { useAuth } from './AuthContext.jsx';
+import { DEMO_USER } from '../demo.js';
+import { invoiceTotals, vatRate } from '../invoicing.js';
 
 const DemoDataContext = createContext(null);
 
 export const VAT_CATEGORIES = ['Standard 15%', 'Zero-rated 0%', 'Exempt'];
 export const INVOICE_TYPES = ['Standard Tax Invoice', 'Simplified Tax Invoice', 'Credit Note', 'Debit Note'];
 export const INVOICE_STATUSES = ['Draft', 'Issued', 'Paid', 'Cancelled'];
-
-function vatRate(category) {
-  if (category === 'Standard 15%') return 0.15;
-  return 0;
-}
 
 let seq = 1000;
 function nextId() {
@@ -19,9 +16,19 @@ function nextId() {
 }
 
 const seedCustomers = [
-  { id: nextId(), name: 'Al Manar Trading Co.', vatNumber: '310000000000003', city: 'Riyadh', address: 'Olaya St, Riyadh' },
-  { id: nextId(), name: 'Gulf Steel Works LLC', vatNumber: '310000000000103', city: 'Dammam', address: 'Industrial City 2, Dammam' },
-  { id: nextId(), name: 'Noor Retail Group', vatNumber: '310000000000203', city: 'Jeddah', address: 'Tahlia St, Jeddah' },
+  {
+    id: nextId(), type: 'B2B', name: 'Al Manar Trading Co.', nameAr: 'شركة المنار للتجارة', vatNumber: '310000000000003', idType: 'CRN', idNumber: '1010000001',
+    email: 'accounts@almanar.example', phone: '+966 50 000 0001', buildingNumber: '2201', street: 'Olaya St', district: 'Al Olaya', city: 'Riyadh', postalCode: '12211',
+  },
+  {
+    id: nextId(), type: 'B2B', name: 'Gulf Steel Works LLC', nameAr: 'شركة الخليج لأعمال الصلب', vatNumber: '310000000000103', idType: 'CRN', idNumber: '2050000002',
+    email: 'finance@gulfsteel.example', phone: '+966 50 000 0002', buildingNumber: '3480', street: 'Street 57', district: 'Industrial City 2', city: 'Dammam', postalCode: '34326',
+  },
+  {
+    id: nextId(), type: 'B2B', name: 'Noor Retail Group', nameAr: 'مجموعة نور للتجزئة', vatNumber: '310000000000203', idType: 'CRN', idNumber: '4030000003',
+    email: 'billing@noorretail.example', phone: '+966 50 000 0003', buildingNumber: '7310', street: 'Tahlia St', district: 'Al Andalus', city: 'Jeddah', postalCode: '23326',
+  },
+  { id: nextId(), type: 'B2C', name: 'Sara Al Harbi', nameAr: 'سارة الحربي', phone: '+966 50 000 0004', city: 'Riyadh' },
 ];
 
 const seedItems = [
@@ -30,16 +37,34 @@ const seedItems = [
   { id: nextId(), name: 'Export shipping fee', nameAr: 'رسوم شحن التصدير', category: 'Services', code: 'SRV-022', unit: 'Shipment', price: 500, vatCategory: 'Zero-rated 0%' },
 ];
 
+// Each invoice has its own copy of the customer, so editing or deleting a customer
+// never changes an invoice that is already out.
 function seedInvoices() {
-  const today = new Date();
-  const d = (daysAgo) => new Date(today.getTime() - daysAgo * 86400000).toISOString();
+  const [manar, gulf, noor] = seedCustomers;
+  const [consulting, stand] = seedItems;
+  const line = (item, qty, unitPrice = item.price) => ({ itemId: item.id, description: item.name, qty, unitPrice, discount: 0, vatCategory: item.vatCategory });
+
+  const now = new Date();
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const daysAgo = (days) => new Date(now.getTime() - days * 86400000);
+  // never before the 1st, so "this month" has figures on any day of the month
+  const recent = (days) => new Date(Math.max(daysAgo(days), monthStart));
+
   return [
-    { id: nextId(), number: 'INV-1001', customerName: 'Al Manar Trading Co.', type: 'Standard Tax Invoice', issueDate: d(2), status: 'Issued', amount: 4025, createdBy: 'seed' },
-    { id: nextId(), number: 'INV-1002', customerName: 'Gulf Steel Works LLC', type: 'Simplified Tax Invoice', issueDate: d(10), status: 'Paid', amount: 690, createdBy: 'seed' },
-    { id: nextId(), number: 'INV-1003', customerName: 'Noor Retail Group', type: 'Standard Tax Invoice', issueDate: d(18), status: 'Draft', amount: 1380, createdBy: 'seed' },
-    { id: nextId(), number: 'INV-1004', customerName: 'Al Manar Trading Co.', type: 'Credit Note', issueDate: d(30), status: 'Issued', amount: -230, createdBy: 'seed' },
-  ];
+    { number: 'INV-1001', customer: manar, type: 'Standard Tax Invoice', date: recent(2), status: 'Issued', lines: [line(consulting, 10)] },
+    { number: 'INV-1002', customer: gulf, type: 'Simplified Tax Invoice', date: recent(10), status: 'Paid', lines: [line(stand, 5)] },
+    { number: 'INV-1003', customer: noor, type: 'Standard Tax Invoice', date: recent(18), status: 'Draft', lines: [line(stand, 10)] },
+    { number: 'INV-1004', customer: manar, type: 'Credit Note', date: daysAgo(30), status: 'Issued', lines: [line(consulting, -1, 200)] },
+  ].map(({ date, ...inv }) => ({
+    ...inv,
+    id: nextId(),
+    issueDate: date.toISOString(),
+    amount: invoiceTotals(inv.lines).total,
+    createdBy: DEMO_USER.email,
+  }));
 }
+
+const change = (id, changes) => (list) => list.map((record) => (record.id === id ? { ...record, ...changes } : record));
 
 export function DemoDataProvider({ children }) {
   const { user } = useAuth();
@@ -51,6 +76,16 @@ export function DemoDataProvider({ children }) {
     const record = { id: nextId(), ...customer };
     setCustomers((prev) => [record, ...prev]);
     return record;
+  };
+
+  const updateCustomer = (id, changes) => {
+    setCustomers(change(id, changes));
+    // drafts aren't out yet, so they follow the change
+    setInvoices((prev) =>
+      prev.map((inv) =>
+        inv.status === 'Draft' && inv.customer.id === id ? { ...inv, customer: { ...inv.customer, ...changes } } : inv
+      )
+    );
   };
 
   // a blank code gets the next free number, e.g. SRV-023
@@ -82,7 +117,9 @@ export function DemoDataProvider({ children }) {
     return record;
   };
 
-  const value = { customers, items, invoices, addCustomer, addItem, updateItem, addInvoice, vatRate };
+  const updateInvoice = (id, changes) => setInvoices(change(id, changes));
+
+  const value = { customers, items, invoices, addCustomer, updateCustomer, addItem, updateItem, addInvoice, updateInvoice, vatRate };
 
   return <DemoDataContext.Provider value={value}>{children}</DemoDataContext.Provider>;
 }

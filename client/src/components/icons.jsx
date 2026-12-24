@@ -186,3 +186,48 @@ export const IconMenu = (p) => (
     <path d="M4 7h16M4 12h16M4 17h16" />
   </svg>
 );
+
+export const IconArrowLeft = (p) => (
+  <svg {...base} {...p}>
+    <path d="M20 12H5m6-6-6 6 6 6" />
+  </svg>
+);
+
+export const IconEye = (p) => (
+  <svg {...base} {...p}>
+    <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+    <circle cx="12" cy="12" r="3" />
+  </svg>
+);
+
+export const IconPrinter = (p) => (
+  <svg {...base} {...p}>
+    <path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6z" />
+  </svg>
+);
+
+export const IconFileMinus = (p) => (
+  <svg {...base} {...p}>
+    <path d="M6 3h8l4 4v14H6zM14 3v5h4M9 14h6" />
+  </svg>
+);
+
+export const IconFilePlus = (p) => (
+  <svg {...base} {...p}>
+    <path d="M6 3h8l4 4v14H6zM14 3v5h4M9 14h6M12 11v6" />
+  </svg>
+);
+
+export const IconBan = (p) => (
+  <svg {...base} {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="m5.7 5.7 12.6 12.6" />
+  </svg>
+);
+
+export const IconReceipt = (p) => (
+  <svg {...base} strokeWidth={1.8} {...p}>
+    <path d="M4 3l2 1.5L8 3l2 1.5L12 3l2 1.5L16 3l2 1.5L20 3v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L8 21l-2-1.5L4 21z" />
+    <path d="M14.5 9.6C14.1 8.7 13.2 8.3 12 8.3c-1.4 0-2.5.6-2.5 1.8 0 2.5 5 1.3 5 3.8 0 1.2-1.1 1.8-2.5 1.8-1.2 0-2.1-.4-2.5-1.3M12 7v10" />
+  </svg>
+);

@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-route
 import { AuthProvider, useAuth, PREVIEW_USER } from './context/AuthContext.jsx';
 import { DemoDataProvider } from './context/DemoDataContext.jsx';
 import AppShell from './components/AppShell.jsx';
+import { ToastProvider } from './components/Toast.jsx';
 import { canAccessRoute } from './access.js';
 
 import Signup from './pages/Signup.jsx';
@@ -14,6 +15,7 @@ import Team from './pages/Team.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import Invoices from './pages/Invoices.jsx';
 import NewInvoice from './pages/NewInvoice.jsx';
+import InvoiceDetails from './pages/InvoiceDetails.jsx';
 import Customers from './pages/Customers.jsx';
 import Items from './pages/Items.jsx';
 import Reports from './pages/Reports.jsx';
@@ -69,6 +71,14 @@ function AppRoutes() {
         element={
           <RequireAuth breadcrumb="New invoice">
             <NewInvoice />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/invoices/:id"
+        element={
+          <RequireAuth breadcrumb="Invoice details">
+            <InvoiceDetails />
           </RequireAuth>
         }
       />
@@ -129,9 +139,11 @@ export default function App() {
   return (
     <AuthProvider>
       <DemoDataProvider>
-        <BrowserRouter>
-          <AppRoutes />
-        </BrowserRouter>
+        <ToastProvider>
+          <BrowserRouter>
+            <AppRoutes />
+          </BrowserRouter>
+        </ToastProvider>
       </DemoDataProvider>
     </AuthProvider>
   );

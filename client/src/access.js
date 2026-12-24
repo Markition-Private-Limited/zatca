@@ -13,14 +13,15 @@ export const ROLES = {
 // Screens a cashier can reach at all. Everything else is hidden from nav and
 // redirected away from if typed directly in the URL (cashier must never reach
 // settings, billing, user management, or other screens per Module 1).
-const CASHIER_ALLOWED = ['/', '/invoices', '/invoices/new'];
+// The invoice pages themselves only show a cashier their own invoices.
+const cashierAllowed = (path) => path === '/' || path === '/invoices' || path.startsWith('/invoices/');
 
 export function isViewer(role) {
   return role === ROLES.VIEWER;
 }
 
 export function canAccessRoute(role, path) {
-  if (role === ROLES.CASHIER) return CASHIER_ALLOWED.includes(path);
+  if (role === ROLES.CASHIER) return cashierAllowed(path);
   if (path === '/team') return role === ROLES.OWNER;
   if (path === '/company-setup') return role === ROLES.OWNER || role === ROLES.VIEWER;
   if (path === '/zatca-settings') return role !== ROLES.CASHIER;

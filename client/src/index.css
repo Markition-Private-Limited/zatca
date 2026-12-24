@@ -914,6 +914,7 @@ td {
 
 .status-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; font-size: 12px; font-weight: 600; }
 .status-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.status-badge.bilingual { padding: 2px 9px; border: 0.8px solid color-mix(in srgb, currentColor 25%, transparent); white-space: nowrap; }
 
 .card.recent-card { padding: 0; margin-top: 16px; border-radius: 16px; overflow: hidden; }
 
@@ -937,24 +938,18 @@ td {
 .recent-card .col-amount .muted { margin-right: 4px; }
 .recent-card .col-actions { width: 56px; padding: 0 8px 0 0; }
 
-.recent-number { min-height: 44px; padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--purple); cursor: pointer; }
+.recent-number { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; color: var(--purple); text-decoration: none; white-space: nowrap; }
+.recent-number:hover { text-decoration: underline; }
 .recent-more { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--text-muted); cursor: pointer; }
 .recent-more:hover { background: #f2edf9; }
-
-.recent-details { display: grid; grid-template-columns: max-content 1fr; gap: 10px 24px; margin: 0; font-size: 14px; }
-.recent-details dt { color: var(--text-muted); }
-.recent-details dd { margin: 0; }
 
 .prototype-note { margin: 20px 0 0; font-size: 12px; color: var(--text-muted); }
 
 @media (max-width: 1023px) { .recent-card .col-date { display: none; } }
 @media (max-width: 767px) { .recent-card .col-type, .recent-card .col-actions { display: none; } }
 
-.recent-number { white-space: nowrap; }
-
 /* reset the global button styles inside the invoices table */
-.recent-card button.recent-number, .recent-card button.recent-more { margin: 0; }
-.recent-card button.recent-number:hover:not(:disabled) { background: none; text-decoration: underline; }
+.recent-card button.recent-more { margin: 0; }
 .recent-card button.recent-more:hover:not(:disabled) { background: #f2edf9; }
 
 /* ---------- Dashboard header controls ---------- */
@@ -997,45 +992,114 @@ td {
 
 /* ---------- Invoices page ---------- */
 
-.invoices-header { margin-bottom: 24px; }
-.card.invoice-list { margin-top: 0; overflow: visible; }
-.invoice-list table { border-radius: 0 0 16px 16px; }
+.month-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.card.month-card { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin: 0; padding: 20px; border-radius: 16px; }
+.month-card h2 { font-size: 14px; font-weight: 500; line-height: 20px; letter-spacing: normal; color: var(--text-muted); }
+.month-card h2 .ar { display: block; width: fit-content; font-size: 12px; }
+.month-value { margin: 4px 0 0; font-size: 24px; font-weight: 700; line-height: 1.3; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.month-value span { font-size: 15px; font-weight: 500; letter-spacing: normal; color: var(--text-muted); }
+.month-hint { margin: 6px 0 0; font-size: 12px; line-height: 18px; color: var(--text-muted); }
+.month-icon { display: grid; place-items: center; flex-shrink: 0; width: 40px; height: 40px; border-radius: 10px; background: #e8f1ff; color: #315fa7; }
+.month-card:nth-child(2) .month-icon { background: #e3f6f0; color: #207359; }
+.month-card:nth-child(3) .month-icon { background: #f0e9ff; color: #673acd; }
 
-.filters { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; padding: 16px; align-items: end; }
+.card.filter-card { margin: 24px 0 16px; padding: 16px; border-radius: 16px; }
+/* each field starts as wide as its text needs, so on narrower screens they wrap and no text is cut */
+.filters { display: flex; flex-wrap: wrap; gap: 12px; }
+.filters > * { flex: 1 1 190px; }
+.filters > :first-child { flex: 12 1 300px; }
+.filters > :nth-child(2) { flex-basis: 218px; }
+.filters > .filter-dates { display: flex; flex: 10 1 312px; gap: 12px; }
+.filter-dates > * { flex: 1 1 0; }
 .filters .filter { display: grid; gap: 6px; min-width: 0; margin: 0; font-size: 14px; font-weight: 500; color: var(--text); }
 .filters input { width: 100%; height: 44px; margin: 0; padding: 0 12px; border: 0.8px solid #dcd6e7; border-radius: 8px; font-size: 14px; }
 .filter-search { position: relative; display: block; }
 .filter-search svg { position: absolute; top: 14px; left: 12px; width: 17px; height: 17px; color: var(--text-muted); pointer-events: none; }
 .filters .filter-search input { padding-left: 36px; }
 
-.filters button { display: flex; align-items: center; gap: 8px; width: 100%; height: 44px; margin: 0; border: 0.8px solid #dcd6e7; border-radius: 8px; background: var(--card-bg); color: var(--text); font-size: 14px; font-weight: 500; }
-.filters button:hover:not(:disabled) { background: #f6f2ff; }
-.filters button.period-trigger { padding: 0 12px; }
+.filters button.period-trigger { display: flex; align-items: center; gap: 8px; width: 100%; height: 44px; margin: 0; padding: 0 12px; border: 0.8px solid #dcd6e7; border-radius: 8px; background: var(--card-bg); color: var(--text); font-size: 14px; font-weight: 500; white-space: nowrap; }
+.filters button.period-trigger:hover:not(:disabled) { background: #f6f2ff; }
 .filters button.period-trigger:focus-visible { outline: none; border-color: var(--purple); box-shadow: 0 0 0 3px var(--purple-tint); }
-.filters button.export-csv { justify-content: center; border-color: var(--border); font-weight: 600; }
-.filters .export-csv svg { width: 17px; height: 17px; }
+.filters .period-trigger > span { overflow: hidden; text-overflow: ellipsis; }
+.filters .period-list { right: auto; min-width: 100%; width: max-content; max-width: calc(100vw - 64px); }
 
-.invoice-count { margin: 0; padding: 0 16px 12px; font-size: 14px; color: var(--text-muted); }
+.filter-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; margin-top: 12px; }
+.filter-foot label { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0; font-size: 14px; font-weight: 500; color: var(--text-muted); cursor: pointer; }
+.filter-foot input { width: 16px; height: 16px; margin: 0; padding: 0; accent-color: var(--purple); }
+.document-count { margin: 4px 0 0; font-size: 13px; color: var(--text-muted); }
 
-@media (max-width: 1279px) { .filters { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 767px) { .filters { grid-template-columns: minmax(0, 1fr); } }
+/* icon and label buttons: outlined, with a filled and a red variant */
+:is(.doc-actions, .filter-foot, .modal-actions) button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; margin: 0; padding: 0 14px; border: 0.8px solid #dcd6e7; background: var(--card-bg); color: var(--text); }
+:is(.doc-actions, .filter-foot, .modal-actions) button:hover:not(:disabled) { background: #f6f2ff; }
+:is(.doc-actions, .filter-foot, .modal-actions) svg { flex-shrink: 0; width: 17px; height: 17px; }
+.doc-actions button.primary { border-color: var(--purple); background: var(--purple); color: white; }
+.doc-actions button.primary:hover:not(:disabled) { background: var(--purple-dark); }
+:is(.doc-actions, .modal-actions) button.danger { border-color: #dc2626; background: #dc2626; color: white; }
+:is(.doc-actions, .modal-actions) button.danger:hover:not(:disabled) { background: #b91c1c; }
+.modal-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 20px; }
 
-@media (min-width: 1280px) { .filters { grid-template-columns: 1.25fr repeat(5, minmax(0, 1fr)); } }
+/* ---------- One invoice ---------- */
 
-/* ---------- List cards (customers) ---------- */
+.doc-title { display: flex; align-items: flex-start; gap: 4px; }
+.doc-back { display: grid; place-items: center; width: 36px; height: 36px; margin-left: -8px; border-radius: 8px; color: var(--text-muted); }
+.doc-back:hover { background: #efebf7; color: var(--text); }
+.doc-type { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 4px 0 0; font-size: 14px; color: var(--text-muted); }
+.doc-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
-.card.list-card { margin-top: 0; padding: 20px; border-radius: 16px; }
-.list-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-.list-card .list-head h2 { margin: 0; font-size: 18px; font-weight: 700; }
-.list-rows { margin: 0; padding: 0; list-style: none; }
-.list-rows li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 0; font-size: 14px; border-top: 0.8px solid var(--border); }
-.list-rows li:first-child { border-top: 0; }
-.list-rows li:last-child { padding-bottom: 0; }
-.list-rows p { margin: 0; line-height: 20px; }
-.list-name { font-weight: 600; }
-.list-detail { color: var(--text-muted); }
-.list-card button.list-action { height: 44px; margin: 0; padding: 0 14px; border: 0.8px solid var(--border); border-radius: 8px; background: var(--card-bg); color: var(--text); font-size: 14px; font-weight: 600; }
-.list-card button.list-action:hover:not(:disabled) { background: #f6f2ff; }
+.doc-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
+.card.doc-card { margin: 0; padding: 20px; border-radius: 16px; }
+.doc-card h2 { margin: 0 0 14px; font-size: 16px; font-weight: 700; }
+.doc-card.inv-totals dl { line-height: 21px; }
+.doc-card.inv-totals dl .grand { flex-wrap: nowrap; align-items: baseline; border-bottom: 0; }
+.doc-card.inv-totals .grand dd { font-size: 18px; }
+
+/* label above value */
+.info-list { display: grid; gap: 10px; margin: 0; font-size: 14px; line-height: 20px; }
+.info-list dt { color: var(--text-muted); }
+.info-list dd { margin: 0; font-weight: 500; text-align: left; white-space: pre-line; overflow-wrap: anywhere; }
+
+.doc-lines h2 { padding: 16px 20px; font-size: 16px; font-weight: 700; }
+.doc-lines > p { margin: 0; padding: 4px 20px 16px; font-size: 12px; color: var(--text-muted); }
+.card.doc-notes { margin-top: 16px; }
+
+.void-text p { margin: 0 0 8px; font-size: 14px; line-height: 1.5; color: var(--text-muted); }
+
+@media (max-width: 1100px) {
+  .doc-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .doc-cards .inv-totals { grid-column: 1 / -1; }
+}
+
+/* ---------- Customers page ---------- */
+
+.customers .items-search { flex: 1 1 340px; max-width: 420px; }
+.customer-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.segmented { display: flex; overflow: hidden; border: 0.8px solid #dcd6e7; border-radius: 8px; background: #f5f3f9; }
+.items-card .segmented button { min-height: 42px; margin: 0; padding: 0 12px; border-radius: 0; background: none; color: var(--text-muted); font-size: 14px; font-weight: 500; white-space: nowrap; }
+.items-card .segmented button:hover:not(:disabled) { color: var(--text); }
+.items-card .segmented button[aria-pressed='true'] { background: var(--card-bg); color: var(--text); }
+.items-card.customers th { font-size: 12px; letter-spacing: 0.03em; text-transform: uppercase; }
+.items-card td.mono { font-family: ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace; font-size: 13px; }
+.vat-pill.b2b { border-color: #ddd1fb; background: var(--purple-tint); color: var(--purple-dark); }
+
+/* ---------- Toast ---------- */
+
+.toast-area { position: fixed; top: 16px; right: 16px; z-index: 70; max-width: min(380px, calc(100vw - 32px)); }
+.toast { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 10px; background: var(--card-bg); box-shadow: 0 8px 28px rgba(28, 23, 38, 0.2); font-size: 14px; line-height: 1.5; animation: toast 5s cubic-bezier(0.23, 1, 0.32, 1) both; }
+.toast:hover { animation-play-state: paused; }
+.toast .ar { white-space: nowrap; } /* or "INV-1005" breaks at its hyphen */
+.toast-icon { display: grid; place-items: center; flex-shrink: 0; width: 22px; height: 22px; border-radius: 50%; background: #1f9d55; color: white; font-size: 13px; font-weight: 700; }
+.toast-icon svg { width: 13px; height: 13px; stroke-width: 3; }
+.toast.info .toast-icon { background: var(--purple); }
+@keyframes toast {
+  0% { opacity: 0; transform: translateY(-12px); }
+  5%, 96% { opacity: 1; transform: none; }
+  100% { opacity: 0; }
+}
+@keyframes toast-fade {
+  0%, 100% { opacity: 0; }
+  5%, 96% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .toast { animation-name: toast-fade; } }
 
 /* ---------- Items & services ---------- */
 
@@ -1075,10 +1139,18 @@ td {
 .items-card .item-name { display: block; font-weight: 600; }
 .items-card .sub .ar { display: block; width: fit-content; }
 .items-card tr.deleted td { opacity: 0.55; }
+/* customers, invoices and invoice lines have one-line headings */
+:is(.customers, .documents, .doc-lines) th { white-space: nowrap; }
+.items-card.customers table { min-width: 960px; }
+.items-card.doc-lines table { min-width: 720px; }
+.items-card.doc-lines th { font-size: 12px; }
+.doc-lines th:nth-child(2) { width: 40%; }
+.doc-lines :is(th, td):nth-last-child(2) { text-align: center; }
+.items-card.doc-lines :is(th, td):last-child { padding-right: 20px; }
 .vat-pill { display: inline-block; padding: 2px 8px; border: 0.8px solid #d4e1f7; border-radius: 999px; background: #ecf4ff; color: #2b5087; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .item-actions { display: flex; justify-content: flex-end; padding-right: 4px; }
-.items-card .item-actions button { display: grid; place-items: center; width: 44px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--text-muted); }
-.items-card .item-actions button:hover:not(:disabled) { background: #f3effa; color: var(--purple); }
+.items-card .item-actions :is(button, a) { display: grid; place-items: center; width: 44px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--text-muted); }
+.items-card .item-actions button:hover:not(:disabled), .items-card .item-actions a:hover { background: #f3effa; color: var(--purple); }
 .items-card .item-actions button.danger:hover:not(:disabled) { background: #fff0f1; color: #872c38; }
 
 .modal-body:has(.item-form) { max-height: none; overflow: visible; }
@@ -1182,7 +1254,7 @@ td {
 
 .inv-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 
-.card.inv-totals { position: sticky; top: 16px; }
+.inv-layout .inv-totals { position: sticky; top: 16px; }
 .inv-totals dl { margin: 0; font-size: 14px; }
 .inv-totals dl div { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 0.8px solid var(--border); }
 .inv-totals dt { color: var(--text-muted); }
@@ -1195,7 +1267,7 @@ td {
 
 @media (max-width: 1100px) {
   .inv-layout { grid-template-columns: minmax(0, 1fr); }
-  .card.inv-totals { position: static; }
+  .inv-layout .inv-totals { position: static; }
   .inv-top { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 640px) { .inv-types { grid-template-columns: minmax(0, 1fr); } }
@@ -1247,15 +1319,58 @@ td {
   .items-card tbody { border-top: 0.8px solid var(--border); }
   .items-card tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; padding: 12px 16px; border-bottom: 0.8px solid var(--border); }
   .items-card tbody td, .items-card tbody td:first-child { display: block; padding: 0; border: 0; text-align: left; }
-  .items-card td:nth-child(1) { grid-area: 1 / 1; }
-  .items-card td:nth-child(7) { grid-area: 1 / 2; }
-  .items-card td:nth-child(2) { grid-area: 2 / 1; }
-  .items-card td:nth-child(3) { grid-area: 2 / 2; text-align: right; }
-  .items-card td:nth-child(5) { grid-area: 3 / 1 / 4 / 3; }
-  .items-card td:nth-child(4) { grid-area: 4 / 1; }
-  .items-card td:nth-child(6) { grid-area: 4 / 2; text-align: right; }
-  .items-card td:nth-child(4)::before { content: 'Excl. VAT '; color: var(--text-muted); font-weight: 400; }
-  .items-card td:nth-child(6)::before { content: 'Incl. VAT '; color: var(--text-muted); font-weight: 400; }
+  .catalog td:nth-child(1) { grid-area: 1 / 1; }
+  .catalog td:nth-child(7) { grid-area: 1 / 2; }
+  .catalog td:nth-child(2) { grid-area: 2 / 1; }
+  .catalog td:nth-child(3) { grid-area: 2 / 2; text-align: right; }
+  .catalog td:nth-child(5) { grid-area: 3 / 1 / 4 / 3; }
+  .catalog td:nth-child(4) { grid-area: 4 / 1; }
+  .catalog td:nth-child(6) { grid-area: 4 / 2; text-align: right; }
+  .catalog td:nth-child(4)::before { content: 'Excl. VAT '; color: var(--text-muted); font-weight: 400; }
+  .catalog td:nth-child(6)::before { content: 'Incl. VAT '; color: var(--text-muted); font-weight: 400; }
+
+  .customers td:nth-child(1) { grid-area: 1 / 1; }
+  .customers td:nth-child(6) { grid-area: 1 / 2; }
+  .customers td:nth-child(2) { grid-area: 2 / 1; }
+  .customers td:nth-child(5) { grid-area: 2 / 2; text-align: right; }
+  .customers td:nth-child(3) { grid-area: 3 / 1 / 4 / 3; }
+  .customers td:nth-child(4) { grid-area: 4 / 1 / 5 / 3; overflow-wrap: anywhere; }
+  .customers td:nth-child(3)::before { content: 'VAT '; font-family: Inter, sans-serif; color: var(--text-muted); }
+
+  .documents td:nth-child(1) { grid-area: 1 / 1; }
+  .documents td:nth-child(6) { grid-area: 1 / 2; justify-self: end; align-self: center; }
+  .documents td:nth-child(3) { grid-area: 2 / 1; overflow-wrap: anywhere; }
+  .documents td:nth-child(5) { grid-area: 2 / 2; text-align: right; }
+  .documents td:nth-child(2) { grid-area: 3 / 1; }
+  .documents td:nth-child(4) { grid-area: 3 / 2; text-align: right; }
+  .documents td:nth-child(7) { display: none; } /* the number is the link */
+
+  /* item and total on the first line, the rest labelled below */
+  .items-card.doc-lines tbody tr { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 4px 16px; }
+  .items-card.doc-lines td:last-child { padding: 0; }
+  .doc-lines td:nth-child(1) { display: none; }
+  .doc-lines td:nth-child(2) { flex: 1 1 55%; }
+  .doc-lines td:last-child { order: 1; }
+  .doc-lines td[data-label] { order: 2; }
+  .doc-lines td[data-label]::before { content: attr(data-label) ' '; font-weight: 400; color: var(--text-muted); }
+
+  /* English above Arabic, so these buttons fit next to each other */
+  :is(.segmented, .doc-actions, .filters .period-trigger) span[aria-hidden] { display: none; }
+  :is(.segmented, .doc-actions, .filters .period-trigger) .ar { display: block; }
+  .customer-filters, .segmented { width: 100%; }
+  .items-card .segmented button { flex: 1 1 auto; padding: 6px 8px; font-size: 13px; }
+  .doc-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  .doc-actions button { padding: 6px 10px; text-align: left; }
+  .doc-actions button.primary { grid-column: 1 / -1; }
+  .doc-cards { grid-template-columns: minmax(0, 1fr); }
+
+  .month-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .month-card:first-child { grid-column: 1 / -1; }
+  .card.month-card { padding: 16px; }
+  .month-hint, .month-card:not(:first-child) .month-icon { display: none; }
+  .filters > :nth-child(2), .filters > :nth-child(3) { flex-basis: 140px; }
+  .filters button.period-trigger { line-height: 1.25; text-align: left; }
+  .filters .filter:nth-child(3) .period-list { left: auto; right: 0; }
 
   .modal-overlay { padding: 12px; }
 }
@@ -1269,7 +1384,7 @@ td {
 
 /* two by two on tablets, so no stat card is left alone on a row */
 @media (min-width: 561px) and (max-width: 1100px) { .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 560px) { .items-card td:nth-child(3) .sub .ar { margin-left: auto; } }
+@media (max-width: 560px) { .catalog td:nth-child(3) .sub .ar { margin-left: auto; } }
 
 /* touch: swiping the dimmed area or the menu's ends must not scroll the page */
 .sidebar-backdrop { touch-action: none; }

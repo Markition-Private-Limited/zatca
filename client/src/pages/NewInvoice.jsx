@@ -3,26 +3,27 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useDemoData, INVOICE_TYPES } from '../context/DemoDataContext.jsx';
 import { isViewer } from '../access.js';
+import { addressOf, lineTotals, money, round } from '../invoicing.js';
 import Dropdown from '../components/Dropdown.jsx';
+import { useToast } from '../components/Toast.jsx';
 import { Ar, Bi } from '../components/Bilingual.jsx';
 import { IconPlus, IconTrash, IconPerson, IconItems } from '../components/icons.jsx';
 
 const [STANDARD, SIMPLIFIED] = INVOICE_TYPES;
-const WALK_IN = 'walk-in';
+const WALK_IN = { id: 'walk-in', type: 'B2C', name: 'Walk-in customer', nameAr: 'عميل عابر' };
 const TYPE_CARDS = [
   { value: STANDARD, en: 'Standard (B2B)', ar: 'قياسية (B2B)', hintEn: 'Business customer', hintAr: 'عميل منشأة' },
   { value: SIMPLIFIED, en: 'Simplified (B2C)', ar: 'مبسطة (B2C)', hintEn: 'Individual or walk-in customer', hintAr: 'عميل فرد أو عميل عابر' },
 ];
 
 const newLine = () => ({ key: crypto.randomUUID(), itemId: '', qty: '1', unitPrice: '', discount: '' });
-const money = (n) => `SAR ${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const round = (n) => Math.round(n * 100) / 100;
 const today = () => new Date().toLocaleDateString('en-CA'); // yyyy-mm-dd, local time
 
 export default function NewInvoice() {
   const { user } = useAuth();
   const { customers, items, addInvoice, vatRate } = useDemoData();
   const navigate = useNavigate();
+  const toast = useToast();
   const [type, setType] = useState(STANDARD);
   const [date, setDate] = useState(today);
   const [customerId, setCustomerId] = useState('');
@@ -34,16 +35,18 @@ export default function NewInvoice() {
   if (isViewer(user.role) || !user.company?.isProfileComplete) return <Navigate to="/invoices" replace />;
 
   const simplified = type === SIMPLIFIED;
-  const choices = customers.filter((c) => (simplified ? c.type === 'B2C' : c.type !== 'B2C'));
+  const saved = customers.filter((c) => !c.deleted && c.type === (simplified ? 'B2C' : 'B2B'));
+  const choices = simplified ? [WALK_IN, ...saved] : saved;
   const customer = choices.find((c) => c.id === customerId);
+  const customerHint = customer && [customer.vatNumber && `VAT ${customer.vatNumber}`, addressOf(customer)].filter(Boolean).join(' · ');
   const catalog = items.filter((i) => !i.deleted);
 
   const rows = lines.map((line) => {
     const item = catalog.find((i) => i.id === line.itemId);
-    const gross = Number(line.qty || 0) * Number(line.unitPrice || 0);
-    const net = round(Math.max(gross - Number(line.discount || 0), 0));
-    const vat = item ? round(net * vatRate(item.vatCategory)) : 0;
-    return { ...line, item, gross, net, vat, total: net + vat };
+    const [qty, unitPrice, discount] = [line.qty, line.unitPrice, line.discount].map(Number);
+    const gross = qty * unitPrice;
+    // a discount that is still being typed never takes the line below zero
+    return { ...line, item, gross, ...lineTotals({ qty, unitPrice, discount: Math.min(discount, gross), vatCategory: item?.vatCategory }) };
   });
   const net = rows.reduce((sum, r) => sum + r.net, 0);
   const vat = rows.reduce((sum, r) => sum + r.vat, 0);
@@ -52,7 +55,7 @@ export default function NewInvoice() {
 
   const problem = () => {
     if (!date) return 'Choose the invoice date.';
-    if (!customer && !(simplified && customerId === WALK_IN)) return 'Choose a customer.';
+    if (!customer) return 'Choose a customer.';
     if (rows.some((r) => !r.item)) return 'Choose an item on every line.';
     if (rows.some((r) => !(Number(r.qty) > 0))) return 'Quantity must be more than 0 on every line.';
     if (rows.some((r) => Number(r.unitPrice) < 0 || Number(r.discount) < 0)) return 'Price and discount cannot be negative.';
@@ -63,17 +66,22 @@ export default function NewInvoice() {
   const save = (status) => {
     const message = problem();
     if (message) return setError(message);
-    addInvoice({
+    const { id, number } = addInvoice({
       type,
-      customerName: customer ? customer.name : 'Walk-in customer',
-      issueDate: new Date(`${date}T12:00:00`).toISOString(),
+      customer,
+      issueDate: new Date(`${date}T${new Date().toTimeString().slice(0, 8)}`).toISOString(), // the chosen day, at the time now
       status,
       amount: round(net + vat),
       lines: rows.map((r) => ({ itemId: r.itemId, description: r.item.name, qty: Number(r.qty), unitPrice: Number(r.unitPrice), discount: Number(r.discount || 0), vatCategory: r.item.vatCategory })),
       notes: notes.trim(),
       terms: terms.trim(),
     });
-    navigate('/invoices');
+    toast(
+      status === 'Draft'
+        ? { en: 'Draft saved', ar: 'تم حفظ المسودة' }
+        : { en: `Invoice ${number} created`, ar: `تم إنشاء الفاتورة ${number}` }
+    );
+    navigate(`/invoices/${id}`, { replace: true }); // so Back goes to the list, not to an empty form
   };
 
   return (
@@ -122,16 +130,9 @@ export default function NewInvoice() {
                 placeholder={<Bi en="Choose a customer" ar="اختر عميلًا" />}
                 value={customerId}
                 onChange={setCustomerId}
-                options={[
-                  ...(simplified ? [{ value: WALK_IN, label: <Bi en="Walk-in customer" ar="عميل عابر" /> }] : []),
-                  ...choices.map((c) => ({ value: c.id, label: c.name })),
-                ]}
+                options={choices.map((c) => ({ value: c.id, label: c === WALK_IN ? <Bi en={c.name} ar={c.nameAr} /> : c.name }))}
               />
-              {customer && (
-                <small>
-                  {[customer.vatNumber && `VAT ${customer.vatNumber}`, customer.address].filter(Boolean).join(' · ')}
-                </small>
-              )}
+              {customerHint && <small>{customerHint}</small>}
             </div>
           </section>
 

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useDemoData } from '../context/DemoDataContext.jsx';
+import { isThisMonth, salesTotals } from '../invoicing.js';
 import Dropdown from '../components/Dropdown.jsx';
 import RecentInvoices from '../components/RecentInvoices.jsx';
 import SalesVatChart from '../components/SalesVatChart.jsx';
@@ -50,8 +51,9 @@ export default function Dashboard() {
     [invoices, user]
   );
 
-  const totalSales = scopedInvoices.reduce((sum, i) => sum + Math.max(i.amount, 0), 0);
-  const totalVat = totalSales * 0.15;
+  // the same figures as the Invoices page: issued and paid only, after credit notes
+  const { sales: totalSales, vat: totalVat, count: issued } = salesTotals(scopedInvoices.filter(isThisMonth));
+  const activeCustomers = customers.filter((c) => !c.deleted).length;
 
   return (
     <div className="content wide-content">
@@ -108,8 +110,8 @@ export default function Dashboard() {
           icon={<IconDocument />}
           iconBg="#e3f6f0"
           iconColor="#207359"
-          trend={scopedInvoices.length > 0 ? '+500.0%' : undefined}
-          value={String(scopedInvoices.length)}
+          trend={issued > 0 ? '+500.0%' : undefined}
+          value={String(issued)}
           label="Invoices issued"
           compare="vs. 1 prior month"
         />
@@ -119,9 +121,9 @@ export default function Dashboard() {
             iconBg="#fcecf4"
             iconColor="#9b416b"
             trend="+25.0%"
-            value={String(customers.length)}
+            value={String(activeCustomers)}
             label="Active customers"
-            compare={`vs. ${Math.max(customers.length - 1, 0)} prior month`}
+            compare={`vs. ${Math.max(activeCustomers - 1, 0)} prior month`}
           />
         )}
       </div>

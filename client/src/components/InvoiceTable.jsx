@@ -1,18 +1,14 @@
 import { useEffect, useState } from 'react';
-import Modal from './Modal.jsx';
+import { Link, useNavigate } from 'react-router-dom';
 import StatusBadge from './StatusBadge.jsx';
+import { issueDate } from '../invoicing.js';
 import { IconMore } from './icons.jsx';
 
-const isDraft = (inv) => inv.status === 'Draft';
 const shortType = (type) => type.replace(' Tax Invoice', '');
 const money = (n) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const issueDate = (inv) =>
-  isDraft(inv) || !inv.issueDate
-    ? '—'
-    : new Date(inv.issueDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
 export default function InvoiceTable({ invoices, emptyText }) {
-  const [open, setOpen] = useState(null);
+  const navigate = useNavigate();
   const [menu, setMenu] = useState(null);
 
   const toggleMenu = (inv, event) => {
@@ -63,11 +59,11 @@ export default function InvoiceTable({ invoices, emptyText }) {
           {invoices.map((inv) => (
             <tr key={inv.id}>
               <td>
-                <button type="button" className="recent-number" onClick={() => setOpen(inv)}>
-                  {isDraft(inv) ? 'Draft' : inv.number}
-                </button>
+                <Link to={`/invoices/${inv.id}`} className="recent-number">
+                  {inv.status === 'Draft' ? 'Draft' : inv.number}
+                </Link>
               </td>
-              <td>{inv.customerName}</td>
+              <td>{inv.customer.name}</td>
               <td className="col-type muted">{shortType(inv.type)}</td>
               <td className="col-date muted">{issueDate(inv)}</td>
               <td>
@@ -95,13 +91,7 @@ export default function InvoiceTable({ invoices, emptyText }) {
 
       {menu && (
         <div className="row-menu" style={menu.style}>
-          <button
-            type="button"
-            onClick={() => {
-              setOpen(menu.inv);
-              setMenu(null);
-            }}
-          >
+          <button type="button" onClick={() => navigate(`/invoices/${menu.inv.id}`)}>
             View details
           </button>
           <button
@@ -114,23 +104,6 @@ export default function InvoiceTable({ invoices, emptyText }) {
             Copy invoice number
           </button>
         </div>
-      )}
-
-      {open && (
-        <Modal title={open.number} subtitle={open.customerName} onClose={() => setOpen(null)}>
-          <dl className="recent-details">
-            <dt>Type</dt>
-            <dd>{open.type}</dd>
-            <dt>Issue date</dt>
-            <dd>{issueDate(open)}</dd>
-            <dt>Status</dt>
-            <dd>
-              <StatusBadge status={open.status} />
-            </dd>
-            <dt>Amount</dt>
-            <dd>SAR {money(open.amount)}</dd>
-          </dl>
-        </Modal>
       )}
     </>
   );

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useDemoData } from '../context/DemoDataContext.jsx';
+import { dayOf, salesTotals } from '../invoicing.js';
 import StatusBadge from '../components/StatusBadge.jsx';
 
 export default function Reports() {
@@ -10,18 +11,15 @@ export default function Reports() {
   const filtered = useMemo(
     () =>
       invoices.filter((inv) => {
-        if (from && new Date(inv.issueDate) < new Date(from)) return false;
-        if (to && new Date(inv.issueDate) > new Date(to)) return false;
+        const day = dayOf(inv.issueDate); // whole days, so the "to" date is included
+        if (from && day < from) return false;
+        if (to && day > to) return false;
         return true;
       }),
     [invoices, from, to]
   );
 
-  const totals = useMemo(() => {
-    const sales = filtered.reduce((sum, i) => sum + i.amount, 0);
-    const vat = sales * 0.15;
-    return { sales, vat };
-  }, [filtered]);
+  const totals = useMemo(() => salesTotals(filtered), [filtered]);
 
   return (
     <div className="content wide-content">
@@ -52,7 +50,7 @@ export default function Reports() {
         </div>
         <div className="card" style={{ marginTop: 0 }}>
           <h3>Invoice count</h3>
-          <div style={{ fontSize: 26, fontWeight: 800, marginTop: 8 }}>{filtered.length}</div>
+          <div style={{ fontSize: 26, fontWeight: 800, marginTop: 8 }}>{totals.count}</div>
         </div>
       </div>
 
@@ -73,7 +71,7 @@ export default function Reports() {
             {filtered.map((inv) => (
               <tr key={inv.id}>
                 <td>{inv.number}</td>
-                <td>{inv.customerName}</td>
+                <td>{inv.customer.name}</td>
                 <td>{inv.type}</td>
                 <td>{new Date(inv.issueDate).toLocaleDateString()}</td>
                 <td>
@@ -88,7 +86,7 @@ export default function Reports() {
       </div>
 
       <p className="disclaimer" style={{ marginTop: 4 }}>
-        Figures are demo estimates, not a final or ZATCA-authoritative VAT return.
+        Drafts and void documents are listed but not counted. Figures are demo estimates, not a final or ZATCA-authoritative VAT return.
       </p>
     </div>
   );

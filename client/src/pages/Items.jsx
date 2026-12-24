@@ -49,7 +49,7 @@ export default function Items() {
 
       {readOnly && <div className="readonly-banner">You have read-only access to items &amp; services.</div>}
 
-      <section className="card items-card" aria-label="Item catalog">
+      <section className="card items-card catalog" aria-label="Item catalog">
         <div className="items-toolbar">
           <span className="items-search">
             <IconSearch />
