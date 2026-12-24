@@ -3,7 +3,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useDemoData } from '../context/DemoDataContext.jsx';
 import { isViewer } from '../access.js';
 import ItemModal from '../components/ItemModal.jsx';
-import { Ar, Bi, VAT_AR, CATEGORY_AR } from '../components/Bilingual.jsx';
+import { Ar, Bi, BiLines, PageTitle, VAT_AR, CATEGORY_AR } from '../components/Bilingual.jsx';
 import { IconPlus, IconSearch, IconPencil, IconTrash, IconRestore } from '../components/icons.jsx';
 
 const money = (n) => `SAR ${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -22,6 +22,8 @@ export default function Items() {
   const [search, setSearch] = useState('');
   const [showDeleted, setShowDeleted] = useState(false);
   const readOnly = isViewer(user.role);
+  // a phone has no room for the long one
+  const searchHint = window.innerWidth > 560 ? 'Search name, code or category / الاسم أو الرمز أو الفئة' : 'Name or code / الاسم أو الرمز';
 
   const active = items.filter((i) => !i.deleted);
   const query = search.trim().toLowerCase();
@@ -32,14 +34,12 @@ export default function Items() {
   return (
     <div className="content wide-content">
       <div className="dash-header items-header">
-        <div>
-          <h1 className="page-title">Items &amp; services</h1>
-          <p className="items-title-ar"><Ar>الأصناف والخدمات</Ar></p>
-          <div className="items-count">
-            <p>{active.length} {active.length === 1 ? 'item' : 'items'}</p>
-            <p><Ar>عدد الأصناف: {active.length}</Ar></p>
-          </div>
-        </div>
+        <PageTitle
+          en="Items &amp; services"
+          ar="الأصناف والخدمات"
+          sub={`${active.length} ${active.length === 1 ? 'item' : 'items'}`}
+          subAr={`عدد الأصناف: ${active.length}`}
+        />
         <div className="dash-actions">
           <button type="button" className="new-invoice" disabled={readOnly} onClick={() => setEditing('new')}>
             <IconPlus /> <Bi en="Add item" ar="إضافة صنف" />
@@ -47,7 +47,11 @@ export default function Items() {
         </div>
       </div>
 
-      {readOnly && <div className="readonly-banner">You have read-only access to items &amp; services.</div>}
+      {readOnly && (
+        <div className="readonly-banner">
+          <BiLines en="You have read-only access to items &amp; services." ar="لديك صلاحية الاطلاع فقط على الأصناف والخدمات." />
+        </div>
+      )}
 
       <section className="card items-card catalog" aria-label="Item catalog">
         <div className="items-toolbar">
@@ -56,7 +60,7 @@ export default function Items() {
             <input
               type="search"
               aria-label="Search name, code or category"
-              placeholder="Search name, code or category / الاسم أو الرمز أو الفئة"
+              placeholder={searchHint}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -102,15 +106,15 @@ export default function Items() {
                     {!readOnly && (
                       <div className="item-actions">
                         {i.deleted ? (
-                          <button type="button" title="Restore item" aria-label={`Restore ${i.name}`} onClick={() => updateItem(i.id, { deleted: false })}>
+                          <button type="button" title="Restore item / استعادة الصنف" aria-label={`Restore ${i.name}`} onClick={() => updateItem(i.id, { deleted: false })}>
                             <IconRestore />
                           </button>
                         ) : (
                           <>
-                            <button type="button" title="Edit item" aria-label={`Edit ${i.name}`} onClick={() => setEditing(i)}>
+                            <button type="button" title="Edit item / تعديل الصنف" aria-label={`Edit ${i.name}`} onClick={() => setEditing(i)}>
                               <IconPencil />
                             </button>
-                            <button type="button" className="danger" title="Delete item" aria-label={`Delete ${i.name}`} onClick={() => updateItem(i.id, { deleted: true })}>
+                            <button type="button" className="danger" title="Delete item / حذف الصنف" aria-label={`Delete ${i.name}`} onClick={() => updateItem(i.id, { deleted: true })}>
                               <IconTrash />
                             </button>
                           </>
@@ -123,9 +127,13 @@ export default function Items() {
             </tbody>
           </table>
         </div>
-        {shown.length === 0 && <div className="empty-state">No items match your search.</div>}
+        {shown.length === 0 && (
+          <div className="empty-state"><Bi en="No items match your search." ar="لا توجد أصناف مطابقة." /></div>
+        )}
       </section>
-      <p className="prototype-note">Sample data and changes are only kept for this session.</p>
+      <p className="prototype-note">
+        <BiLines en="Sample data and changes are only kept for this session." ar="هذه بيانات تجريبية، ولا تُحفظ التغييرات إلا خلال هذه الجلسة." />
+      </p>
 
       {editing && (
         <ItemModal

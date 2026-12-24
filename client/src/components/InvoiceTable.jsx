@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import StatusBadge from './StatusBadge.jsx';
+import { Ar, Bi, STATUS_LABELS, TYPE_LABELS } from './Bilingual.jsx';
 import { issueDate } from '../invoicing.js';
 import { IconMore } from './icons.jsx';
 
@@ -46,12 +47,12 @@ export default function InvoiceTable({ invoices, emptyText }) {
       <table>
         <thead>
           <tr>
-            <th>Invoice</th>
-            <th>Customer</th>
-            <th className="col-type">Type</th>
-            <th className="col-date">Issue date</th>
-            <th>Status</th>
-            <th className="col-amount">Amount</th>
+            <th><Bi en="Invoice" ar="الفاتورة" /></th>
+            <th><Bi en="Customer" ar="العميل" /></th>
+            <th className="col-type"><Bi en="Type" ar="النوع" /></th>
+            <th className="col-date"><Bi en="Issue date" ar="تاريخ الإصدار" /></th>
+            <th><Bi en="Status" ar="الحالة" /></th>
+            <th className="col-amount"><Bi en="Amount" ar="المبلغ" /></th>
             <th className="col-actions" aria-label="Actions" />
           </tr>
         </thead>
@@ -60,11 +61,17 @@ export default function InvoiceTable({ invoices, emptyText }) {
             <tr key={inv.id}>
               <td>
                 <Link to={`/invoices/${inv.id}`} className="recent-number">
-                  {inv.status === 'Draft' ? 'Draft' : inv.number}
+                  {inv.status === 'Draft' ? <Bi {...STATUS_LABELS.Draft} /> : inv.number}
                 </Link>
               </td>
-              <td>{inv.customer.name}</td>
-              <td className="col-type muted">{shortType(inv.type)}</td>
+              <td>
+                {inv.customer.name}
+                {inv.customer.nameAr && <span className="sub"><Ar>{inv.customer.nameAr}</Ar></span>}
+              </td>
+              <td className="col-type muted">
+                {shortType(inv.type)}
+                <span className="sub"><Ar>{TYPE_LABELS[inv.type].ar}</Ar></span>
+              </td>
               <td className="col-date muted">{issueDate(inv)}</td>
               <td>
                 <StatusBadge status={inv.status} />
@@ -92,7 +99,7 @@ export default function InvoiceTable({ invoices, emptyText }) {
       {menu && (
         <div className="row-menu" style={menu.style}>
           <button type="button" onClick={() => navigate(`/invoices/${menu.inv.id}`)}>
-            View details
+            <Bi en="View details" ar="عرض التفاصيل" />
           </button>
           <button
             type="button"
@@ -101,7 +108,7 @@ export default function InvoiceTable({ invoices, emptyText }) {
               setMenu(null);
             }}
           >
-            Copy invoice number
+            <Bi en="Copy invoice number" ar="نسخ رقم الفاتورة" />
           </button>
         </div>
       )}

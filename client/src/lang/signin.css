@@ -1,0 +1,18 @@
+/* temporary: merged into index.css when the translation is done */
+
+/* the Arabic font's own line height is twice the English one and would stretch the card */
+.auth-card .ar { line-height: 1; }
+.auth-card :is(.page-title-ar, .bi-lines) .ar { line-height: 1.5; }
+
+.auth-subtitle { overflow-wrap: anywhere; } /* a long email in the invite text stays inside the card */
+
+/* the Arabic lines up with the English above it */
+.auth-footer > :only-child, .auth-card :is(button, .auth-footer > :only-child) .ar { text-align: center; }
+.auth-footer .link + .link { text-align: right; }
+.auth-footer .link + .link .ar { margin-left: -16px; text-align: right; } /* or its width makes the English wrap on phones */
+
+@media (max-width: 560px) {
+  /* English above Arabic, where one line would be too long */
+  .auth-card :is(button, .auth-footer) span[aria-hidden] { display: none; }
+  .auth-card :is(button, .auth-footer) .ar { display: block; line-height: 1.5; }
+}

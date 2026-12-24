@@ -6,7 +6,7 @@ import { isViewer } from '../access.js';
 import CustomerModal from '../components/CustomerModal.jsx';
 import InfoList, { customerRows } from '../components/InfoList.jsx';
 import Modal from '../components/Modal.jsx';
-import { Ar, Bi, CUSTOMER_TYPES } from '../components/Bilingual.jsx';
+import { Ar, Bi, BiLines, CUSTOMER_TYPES, PageTitle } from '../components/Bilingual.jsx';
 import { IconPlus, IconSearch, IconEye, IconPencil, IconTrash, IconRestore, IconInvoices } from '../components/icons.jsx';
 
 const TYPE_FILTERS = [['', { en: 'All', ar: 'الكل' }], ...Object.entries(CUSTOMER_TYPES)];
@@ -24,6 +24,8 @@ export default function Customers() {
   const [type, setType] = useState('');
   const [showDeleted, setShowDeleted] = useState(false);
   const readOnly = isViewer(user.role);
+  // a phone has no room for the long one
+  const searchHint = window.innerWidth > 560 ? 'Search name, VAT number, phone, city / بحث' : 'Name or phone / الاسم أو الهاتف';
 
   const active = customers.filter((c) => !c.deleted);
   const shown = (showDeleted ? customers : active).filter(
@@ -35,14 +37,12 @@ export default function Customers() {
   return (
     <div className="content wide-content">
       <div className="dash-header items-header">
-        <div>
-          <h1 className="page-title">Customers</h1>
-          <p className="items-title-ar"><Ar>العملاء</Ar></p>
-          <div className="items-count">
-            <p>{active.length} {active.length === 1 ? 'customer' : 'customers'}</p>
-            <p><Ar>عدد العملاء: {active.length}</Ar></p>
-          </div>
-        </div>
+        <PageTitle
+          en="Customers"
+          ar="العملاء"
+          sub={`${active.length} ${active.length === 1 ? 'customer' : 'customers'}`}
+          subAr={`عدد العملاء: ${active.length}`}
+        />
         <div className="dash-actions">
           <button type="button" className="new-invoice" disabled={readOnly} onClick={() => setEditing('new')}>
             <IconPlus /> <Bi en="Add customer" ar="إضافة عميل" />
@@ -50,7 +50,11 @@ export default function Customers() {
         </div>
       </div>
 
-      {readOnly && <div className="readonly-banner">You have read-only access to customers.</div>}
+      {readOnly && (
+        <div className="readonly-banner">
+          <BiLines en="You have read-only access to customers." ar="لديك صلاحية الاطلاع فقط على العملاء." />
+        </div>
+      )}
 
       <section className="card items-card customers" aria-label="Customer list">
         <div className="items-toolbar">
@@ -59,7 +63,7 @@ export default function Customers() {
             <input
               type="search"
               aria-label="Search name, VAT number, phone, city"
-              placeholder="Search name, VAT number, phone, city / بحث"
+              placeholder={searchHint}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -109,20 +113,20 @@ export default function Customers() {
                   <td>{c.city || '—'}</td>
                   <td>
                     <div className="item-actions">
-                      <button type="button" title="View customer" aria-label={`View ${c.name}`} onClick={() => setViewing(c)}>
+                      <button type="button" title="View customer / عرض العميل" aria-label={`View ${c.name}`} onClick={() => setViewing(c)}>
                         <IconEye />
                       </button>
                       {!readOnly &&
                         (c.deleted ? (
-                          <button type="button" title="Restore customer" aria-label={`Restore ${c.name}`} onClick={() => updateCustomer(c.id, { deleted: false })}>
+                          <button type="button" title="Restore customer / استعادة العميل" aria-label={`Restore ${c.name}`} onClick={() => updateCustomer(c.id, { deleted: false })}>
                             <IconRestore />
                           </button>
                         ) : (
                           <>
-                            <button type="button" title="Edit customer" aria-label={`Edit ${c.name}`} onClick={() => setEditing(c)}>
+                            <button type="button" title="Edit customer / تعديل العميل" aria-label={`Edit ${c.name}`} onClick={() => setEditing(c)}>
                               <IconPencil />
                             </button>
-                            <button type="button" className="danger" title="Delete customer" aria-label={`Delete ${c.name}`} onClick={() => updateCustomer(c.id, { deleted: true })}>
+                            <button type="button" className="danger" title="Delete customer / حذف العميل" aria-label={`Delete ${c.name}`} onClick={() => updateCustomer(c.id, { deleted: true })}>
                               <IconTrash />
                             </button>
                           </>
@@ -138,7 +142,9 @@ export default function Customers() {
           <div className="empty-state"><Bi en="No customers match your search." ar="لا يوجد عملاء مطابقون." /></div>
         )}
       </section>
-      <p className="prototype-note">Sample data and changes are only kept for this session.</p>
+      <p className="prototype-note">
+        <BiLines en="Sample data and changes are only kept for this session." ar="هذه بيانات تجريبية، ولا تُحفظ التغييرات إلا خلال هذه الجلسة." />
+      </p>
 
       {viewing && (
         <Modal title={viewing.name} subtitle={viewing.nameAr && <Ar>{viewing.nameAr}</Ar>} onClose={() => setViewing(null)}>

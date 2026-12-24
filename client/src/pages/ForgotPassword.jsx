@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client.js';
+import { Ar, Bi, BiLines, Message } from '../components/Bilingual.jsx';
 
 export default function ForgotPassword() {
   const [email, setEmail] = useState('');
@@ -27,25 +28,28 @@ export default function ForgotPassword() {
           <div className="brand-mark">Z</div>
           <div>
             <div className="brand-name">ZATCA Invoicing</div>
-            <div className="brand-sub">E-Invoicing</div>
+            <div className="brand-sub"><Bi en="E-Invoicing" ar="الفوترة الإلكترونية" /></div>
           </div>
         </div>
 
         <h1>Reset your password</h1>
-        <p className="auth-subtitle">We'll email you a link to reset it.</p>
+        <p className="page-title-ar"><Ar>إعادة تعيين كلمة المرور</Ar></p>
+        <p className="auth-subtitle">
+          <BiLines en="We'll email you a link to reset it." ar="سنرسل إلى بريدك الإلكتروني رابطًا لإعادة تعيينها." />
+        </p>
 
         <form onSubmit={onSubmit}>
-          <label>Email</label>
+          <label><Bi en="Email" ar="البريد الإلكتروني" /></label>
           <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-          {message && <div className="success">{message}</div>}
+          {message && <div className="success"><Message text={message} /></div>}
           <button type="submit" disabled={loading} style={{ width: '100%' }}>
-            {loading ? 'Sending...' : 'Send reset link'}
+            {loading ? <Bi en="Sending..." ar="جارٍ الإرسال..." /> : <Bi en="Send reset link" ar="إرسال رابط إعادة التعيين" />}
           </button>
         </form>
 
         <div className="auth-footer" style={{ justifyContent: 'center' }}>
           <Link className="link" to="/login">
-            Back to sign in
+            <Bi en="Back to sign in" ar="العودة إلى تسجيل الدخول" />
           </Link>
         </div>
       </div>

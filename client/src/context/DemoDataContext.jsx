@@ -42,7 +42,7 @@ const seedItems = [
 function seedInvoices() {
   const [manar, gulf, noor] = seedCustomers;
   const [consulting, stand] = seedItems;
-  const line = (item, qty, unitPrice = item.price) => ({ itemId: item.id, description: item.name, qty, unitPrice, discount: 0, vatCategory: item.vatCategory });
+  const line = (item, qty, unitPrice = item.price) => ({ itemId: item.id, description: item.name, descriptionAr: item.nameAr, qty, unitPrice, discount: 0, vatCategory: item.vatCategory });
 
   const now = new Date();
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);

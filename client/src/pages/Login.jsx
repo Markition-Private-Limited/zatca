@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import { Ar, Bi, BiLines, Message } from '../components/Bilingual.jsx';
 
 export default function Login() {
   const [form, setForm] = useState({ email: '', password: '' });
@@ -34,33 +35,36 @@ export default function Login() {
           <div className="brand-mark">Z</div>
           <div>
             <div className="brand-name">ZATCA Invoicing</div>
-            <div className="brand-sub">E-Invoicing</div>
+            <div className="brand-sub"><Bi en="E-Invoicing" ar="الفوترة الإلكترونية" /></div>
           </div>
         </div>
 
         <h1>Sign in</h1>
-        <p className="auth-subtitle">Welcome back. Sign in to your workspace.</p>
+        <p className="page-title-ar"><Ar>تسجيل الدخول</Ar></p>
+        <p className="auth-subtitle">
+          <BiLines en="Welcome back. Sign in to your workspace." ar="مرحبًا بعودتك. سجّل الدخول إلى مساحة عملك." />
+        </p>
 
         <form onSubmit={onSubmit}>
-          <label>Email</label>
+          <label><Bi en="Email" ar="البريد الإلكتروني" /></label>
           <input name="email" type="email" value={form.email} onChange={onChange} required />
 
-          <label>Password</label>
+          <label><Bi en="Password" ar="كلمة المرور" /></label>
           <input name="password" type="password" value={form.password} onChange={onChange} required />
 
-          {error && <div className="error">{error}</div>}
+          {error && <div className="error"><Message text={error} /></div>}
 
           <button type="submit" disabled={loading} style={{ width: '100%' }}>
-            {loading ? 'Signing in...' : 'Sign in'}
+            {loading ? <Bi en="Signing in..." ar="جارٍ تسجيل الدخول..." /> : <Bi en="Sign in" ar="تسجيل الدخول" />}
           </button>
         </form>
 
         <div className="auth-footer">
           <Link className="link" to="/signup">
-            Create an account
+            <BiLines en="Create an account" ar="إنشاء حساب" />
           </Link>
           <Link className="link" to="/forgot-password">
-            Forgot password?
+            <BiLines en="Forgot password?" ar="هل نسيت كلمة المرور؟" />
           </Link>
         </div>
       </div>

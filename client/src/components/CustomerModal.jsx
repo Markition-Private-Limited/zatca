@@ -61,17 +61,17 @@ export default function CustomerModal({ customer, onClose, onSave }) {
 
         <label>
           <Label en="Name (English)" ar="الاسم (بالإنجليزية)" required />
-          <input required maxLength={120} placeholder="e.g. Al Noor Trading Co." value={form.name} onChange={set('name')} />
+          <input required maxLength={120} placeholder="e.g. / مثال: Al Noor Trading Co." value={form.name} onChange={set('name')} />
         </label>
         <label>
           <Label en="Name (Arabic)" ar="الاسم (بالعربية)" />
-          <input lang="ar" dir="rtl" maxLength={120} placeholder="الاسم بالعربي" value={form.nameAr} onChange={set('nameAr')} />
+          <input lang="ar" dir="rtl" maxLength={120} placeholder="الاسم بالعربي / Name in Arabic" value={form.nameAr} onChange={set('nameAr')} />
           <Help en="Shown on Arabic invoices." ar="يظهر في الفواتير العربية." />
         </label>
 
         <label className="span-2">
           <Label en="VAT number" ar="الرقم الضريبي" />
-          <input inputMode="numeric" maxLength={15} pattern="3[0-9]{13}3" title="15 digits, starting and ending with 3" placeholder="3XXXXXXXXXXXXX3" value={form.vatNumber} onChange={set('vatNumber')} />
+          <input inputMode="numeric" maxLength={15} pattern="3[0-9]{13}3" title="15 digits, starting and ending with 3 / يتكون من 15 رقمًا، ويبدأ وينتهي بالرقم 3" placeholder="3XXXXXXXXXXXXX3" value={form.vatNumber} onChange={set('vatNumber')} />
           <Help
             en="15 digits, starts and ends with 3. If the customer has no VAT number, enter their CR or another ID below."
             ar="15 رقمًا، يبدأ وينتهي بالرقم 3. إذا لم يكن لدى العميل رقم ضريبي، أدخل رقم السجل التجاري أو رقم هوية آخر أدناه."
@@ -93,8 +93,8 @@ export default function CustomerModal({ customer, onClose, onSave }) {
             required={needsId}
             maxLength={20}
             pattern={form.idType === 'CRN' ? '[0-9]{10}' : undefined}
-            title={form.idType === 'CRN' ? 'A commercial registration number has 10 digits' : undefined}
-            placeholder={form.idType === 'CRN' ? '10 digits' : ''}
+            title={form.idType === 'CRN' ? 'A commercial registration number has 10 digits / يتكون رقم السجل التجاري من 10 أرقام' : undefined}
+            placeholder={form.idType === 'CRN' ? '10 digits / عشرة أرقام' : ''}
             value={form.idNumber}
             onChange={set('idNumber')}
           />
@@ -121,27 +121,27 @@ export default function CustomerModal({ customer, onClose, onSave }) {
 
         <label>
           <Label en="Building number" ar="رقم المبنى" required={business} />
-          <input required={business} inputMode="numeric" maxLength={4} pattern="[0-9]{4}" title="4 digits" placeholder="4 digits" value={form.buildingNumber} onChange={set('buildingNumber')} />
+          <input required={business} inputMode="numeric" maxLength={4} pattern="[0-9]{4}" title="4 digits / أربعة أرقام" placeholder="4 digits / أربعة أرقام" value={form.buildingNumber} onChange={set('buildingNumber')} />
         </label>
         <label>
           <Label en="Street" ar="الشارع" required={business} />
-          <input required={business} maxLength={120} placeholder="e.g. King Fahd Road" value={form.street} onChange={set('street')} />
+          <input required={business} maxLength={120} placeholder="e.g. King Fahd Rd / مثال: طريق الملك فهد" value={form.street} onChange={set('street')} />
         </label>
         <label>
           <Label en="District" ar="الحي" required={business} />
-          <input required={business} maxLength={80} placeholder="e.g. Al Olaya" value={form.district} onChange={set('district')} />
+          <input required={business} maxLength={80} placeholder="e.g. Al Olaya / مثال: العليا" value={form.district} onChange={set('district')} />
         </label>
         <label>
           <Label en="Additional number" ar="الرقم الإضافي" />
-          <input inputMode="numeric" maxLength={4} pattern="[0-9]{4}" title="4 digits" placeholder="4 digits (optional)" value={form.additionalNumber} onChange={set('additionalNumber')} />
+          <input inputMode="numeric" maxLength={4} pattern="[0-9]{4}" title="4 digits / أربعة أرقام" placeholder="4 digits (optional) / أربعة أرقام (اختياري)" value={form.additionalNumber} onChange={set('additionalNumber')} />
         </label>
         <label>
           <Label en="City" ar="المدينة" required={business} />
-          <input required={business} maxLength={80} placeholder="e.g. Riyadh" value={form.city} onChange={set('city')} />
+          <input required={business} maxLength={80} placeholder="e.g. Riyadh / مثال: الرياض" value={form.city} onChange={set('city')} />
         </label>
         <label>
           <Label en="Postal code" ar="الرمز البريدي" required={business} />
-          <input required={business} inputMode="numeric" maxLength={5} pattern="[0-9]{5}" title="5 digits" placeholder="5 digits" value={form.postalCode} onChange={set('postalCode')} />
+          <input required={business} inputMode="numeric" maxLength={5} pattern="[0-9]{5}" title="5 digits / خمسة أرقام" placeholder="5 digits / خمسة أرقام" value={form.postalCode} onChange={set('postalCode')} />
         </label>
 
         <div className="item-form-actions span-2">

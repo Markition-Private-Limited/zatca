@@ -6,7 +6,7 @@ import { isViewer } from '../access.js';
 import { addressOf, lineTotals, money, round } from '../invoicing.js';
 import Dropdown from '../components/Dropdown.jsx';
 import { useToast } from '../components/Toast.jsx';
-import { Ar, Bi } from '../components/Bilingual.jsx';
+import { Ar, Bi, BiLines, Message } from '../components/Bilingual.jsx';
 import { IconPlus, IconTrash, IconPerson, IconItems } from '../components/icons.jsx';
 
 const [STANDARD, SIMPLIFIED] = INVOICE_TYPES;
@@ -18,6 +18,8 @@ const TYPE_CARDS = [
 
 const newLine = () => ({ key: crypto.randomUUID(), itemId: '', qty: '1', unitPrice: '', discount: '' });
 const today = () => new Date().toLocaleDateString('en-CA'); // yyyy-mm-dd, local time
+// a customer or an item in the lists to choose from
+const choice = ({ id, name, nameAr }) => ({ value: id, label: <BiLines en={name} ar={nameAr} /> });
 
 export default function NewInvoice() {
   const { user } = useAuth();
@@ -38,7 +40,7 @@ export default function NewInvoice() {
   const saved = customers.filter((c) => !c.deleted && c.type === (simplified ? 'B2C' : 'B2B'));
   const choices = simplified ? [WALK_IN, ...saved] : saved;
   const customer = choices.find((c) => c.id === customerId);
-  const customerHint = customer && [customer.vatNumber && `VAT ${customer.vatNumber}`, addressOf(customer)].filter(Boolean).join(' · ');
+  const customerHint = customer && [customer.vatNumber, addressOf(customer)].filter(Boolean).join(' · ');
   const catalog = items.filter((i) => !i.deleted);
 
   const rows = lines.map((line) => {
@@ -72,7 +74,7 @@ export default function NewInvoice() {
       issueDate: new Date(`${date}T${new Date().toTimeString().slice(0, 8)}`).toISOString(), // the chosen day, at the time now
       status,
       amount: round(net + vat),
-      lines: rows.map((r) => ({ itemId: r.itemId, description: r.item.name, qty: Number(r.qty), unitPrice: Number(r.unitPrice), discount: Number(r.discount || 0), vatCategory: r.item.vatCategory })),
+      lines: rows.map((r) => ({ itemId: r.itemId, description: r.item.name, descriptionAr: r.item.nameAr, qty: Number(r.qty), unitPrice: Number(r.unitPrice), discount: Number(r.discount || 0), vatCategory: r.item.vatCategory })),
       notes: notes.trim(),
       terms: terms.trim(),
     });
@@ -130,9 +132,9 @@ export default function NewInvoice() {
                 placeholder={<Bi en="Choose a customer" ar="اختر عميلًا" />}
                 value={customerId}
                 onChange={setCustomerId}
-                options={choices.map((c) => ({ value: c.id, label: c === WALK_IN ? <Bi en={c.name} ar={c.nameAr} /> : c.name }))}
+                options={choices.map(choice)}
               />
-              {customerHint && <small>{customerHint}</small>}
+              {customerHint && <small>{customer.vatNumber && <Bi en="VAT" ar="الرقم الضريبي" />} {customerHint}</small>}
             </div>
           </section>
 
@@ -164,19 +166,19 @@ export default function NewInvoice() {
                     placeholder={<Bi en="Choose an item" ar="اختر صنفًا" />}
                     value={r.itemId}
                     onChange={(itemId) => update(r.key, { itemId, unitPrice: String(catalog.find((i) => i.id === itemId).price) })}
-                    options={catalog.map((i) => ({ value: i.id, label: i.name }))}
+                    options={catalog.map(choice)}
                   />
                 </div>
                 <label>
-                  <span className="inv-cell-label">Qty</span>
+                  <span className="inv-cell-label"><Bi en="Qty" ar="الكمية" /></span>
                   <input type="number" min="0" step="any" aria-label="Quantity" value={r.qty} onChange={(e) => update(r.key, { qty: e.target.value })} />
                 </label>
                 <label>
-                  <span className="inv-cell-label">Unit price</span>
+                  <span className="inv-cell-label"><Bi en="Unit price" ar="سعر الوحدة" /></span>
                   <input type="number" min="0" step="0.01" aria-label="Unit price" placeholder="0.00" value={r.unitPrice} onChange={(e) => update(r.key, { unitPrice: e.target.value })} />
                 </label>
                 <label>
-                  <span className="inv-cell-label">Discount</span>
+                  <span className="inv-cell-label"><Bi en="Discount" ar="الخصم" /></span>
                   <input type="number" min="0" step="0.01" aria-label="Discount" placeholder="0.00" value={r.discount} onChange={(e) => update(r.key, { discount: e.target.value })} />
                 </label>
                 <span className="inv-vat">{r.item ? `${vatRate(r.item.vatCategory) * 100}%` : '—'}</span>
@@ -210,7 +212,7 @@ export default function NewInvoice() {
             </label>
           </section>
 
-          {error && <div className="error" role="alert">{error}</div>}
+          {error && <div className="error" role="alert"><Message text={error} /></div>}
           <div className="inv-actions">
             <button type="button" className="plain" onClick={() => navigate('/invoices')}>
               <Bi en="Cancel" ar="إلغاء" />
@@ -233,7 +235,7 @@ export default function NewInvoice() {
           </dl>
           <p>
             {lines.length} {lines.length === 1 ? 'line' : 'lines'} · demo calculation, not a ZATCA-authoritative amount
-            <Ar>عدد الأسطر: {lines.length}</Ar>
+            <Ar>عدد الأسطر: {lines.length} · حساب تجريبي، وليس مبلغًا معتمدًا من هيئة الزكاة والضريبة والجمارك</Ar>
           </p>
         </aside>
       </form>

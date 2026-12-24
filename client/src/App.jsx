@@ -21,7 +21,8 @@ import Items from './pages/Items.jsx';
 import Reports from './pages/Reports.jsx';
 import ZatcaSettings from './pages/ZatcaSettings.jsx';
 
-function RequireAuth({ children, breadcrumb }) {
+// en and ar name the page in the top bar
+function RequireAuth({ children, en, ar }) {
   const { user, loading } = useAuth();
   const location = useLocation();
 
@@ -35,7 +36,7 @@ function RequireAuth({ children, breadcrumb }) {
     return <Navigate to="/" replace />;
   }
 
-  return <AppShell breadcrumb={breadcrumb}>{children}</AppShell>;
+  return <AppShell en={en} ar={ar}>{children}</AppShell>;
 }
 
 // In demo mode the sign-in pages go straight to the dashboard.
@@ -53,7 +54,7 @@ function AppRoutes() {
       <Route
         path="/"
         element={
-          <RequireAuth breadcrumb="Dashboard">
+          <RequireAuth en="Dashboard" ar="لوحة التحكم">
             <Dashboard />
           </RequireAuth>
         }
@@ -61,7 +62,7 @@ function AppRoutes() {
       <Route
         path="/invoices"
         element={
-          <RequireAuth breadcrumb="Invoices">
+          <RequireAuth en="Invoices" ar="الفواتير">
             <Invoices />
           </RequireAuth>
         }
@@ -69,7 +70,7 @@ function AppRoutes() {
       <Route
         path="/invoices/new"
         element={
-          <RequireAuth breadcrumb="New invoice">
+          <RequireAuth en="New invoice" ar="فاتورة جديدة">
             <NewInvoice />
           </RequireAuth>
         }
@@ -77,7 +78,7 @@ function AppRoutes() {
       <Route
         path="/invoices/:id"
         element={
-          <RequireAuth breadcrumb="Invoice details">
+          <RequireAuth en="Invoice details" ar="تفاصيل الفاتورة">
             <InvoiceDetails />
           </RequireAuth>
         }
@@ -85,7 +86,7 @@ function AppRoutes() {
       <Route
         path="/customers"
         element={
-          <RequireAuth breadcrumb="Customers">
+          <RequireAuth en="Customers" ar="العملاء">
             <Customers />
           </RequireAuth>
         }
@@ -93,7 +94,7 @@ function AppRoutes() {
       <Route
         path="/items"
         element={
-          <RequireAuth breadcrumb="Items & services">
+          <RequireAuth en="Items & services" ar="الأصناف والخدمات">
             <Items />
           </RequireAuth>
         }
@@ -101,7 +102,7 @@ function AppRoutes() {
       <Route
         path="/reports"
         element={
-          <RequireAuth breadcrumb="Reports">
+          <RequireAuth en="Reports" ar="التقارير">
             <Reports />
           </RequireAuth>
         }
@@ -109,7 +110,7 @@ function AppRoutes() {
       <Route
         path="/zatca-settings"
         element={
-          <RequireAuth breadcrumb="ZATCA settings">
+          <RequireAuth en="ZATCA settings" ar="إعدادات الزكاة والضريبة">
             <ZatcaSettings />
           </RequireAuth>
         }
@@ -117,7 +118,7 @@ function AppRoutes() {
       <Route
         path="/company-setup"
         element={
-          <RequireAuth breadcrumb="Company settings">
+          <RequireAuth en="Company settings" ar="إعدادات الشركة">
             <CompanySetup />
           </RequireAuth>
         }
@@ -125,7 +126,7 @@ function AppRoutes() {
       <Route
         path="/team"
         element={
-          <RequireAuth breadcrumb="Team & roles">
+          <RequireAuth en="Team & roles" ar="الفريق والأدوار">
             <Team />
           </RequireAuth>
         }

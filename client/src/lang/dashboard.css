@@ -1,0 +1,46 @@
+/* temporary: merged into index.css when the translation is done */
+
+/* ---------- Dashboard ---------- */
+
+/* the Arabic font's own line height is twice the English one and would push the cards and rows down */
+.dashboard .ar { line-height: 1; }
+.dashboard :is(.page-title-ar, .page-sub, .bi-lines) .ar { line-height: 1.5; }
+.dashboard span[aria-hidden] + .ar { display: inline-block; } /* wraps in one piece, below the English */
+
+.dashboard .period-list { width: max-content; }
+
+/* in narrow cards every label has its Arabic below, so the figures still line up */
+.stat-grid { grid-auto-rows: 1fr; }
+.stat-card { container-type: inline-size; }
+@container (max-width: 218px) {
+  .stat-label span[aria-hidden] { display: none; }
+  .stat-label span[aria-hidden] + .ar { display: block; line-height: 18px; text-align: left; }
+}
+
+/* above the two lines of the axis, and no wider than the chart */
+.chart-tooltip { top: auto; bottom: 51px; width: max-content; max-width: 100%; white-space: normal; }
+.chart-tooltip strong { white-space: nowrap; }
+
+/* the Arabic name and type fit in the height the rows already had */
+.recent-card .sub { display: block; font-size: 12px; line-height: 15px; color: var(--text-muted); }
+@media (min-width: 561px) { .recent-card td:has(.sub) { padding-block: 3px; } }
+@media (max-width: 560px) {
+  .recent-card tbody tr { min-height: 84px; padding-top: 0; }
+  .recent-card td:is(:nth-child(2), .col-amount) { margin-top: -7px; }
+  .recent-number { position: relative; } /* stays 44px high to tap, over the name */
+}
+
+/* English above Arabic, where one line would be too long */
+@media (max-width: 1279px) {
+  .dashboard :is(.dash-actions button, th, .recent-all) span[aria-hidden] { display: none; }
+  .dashboard :is(.dash-actions button, th, .recent-all) span[aria-hidden] + .ar { display: block; font-size: 12px; line-height: 15px; }
+  .recent-all { text-align: left; }
+  .recent-card :is(th, td) { padding-inline: 8px; }
+}
+/* next to the sidebar a small window has less room than a tablet */
+@media (min-width: 901px) and (max-width: 1130px) {
+  .dash-grid { grid-template-columns: minmax(0, 1fr); }
+  .recent-card :is(.recent-number, .badge) span[aria-hidden] { display: none; }
+  .recent-card :is(.recent-number, .badge) span[aria-hidden] + .ar { display: block; line-height: 14px; }
+  .recent-card .badge { border-radius: 8px; }
+}

@@ -7,7 +7,7 @@ import { dayOf, isThisMonth, issueDate, money, salesTotals } from '../invoicing.
 import Dropdown from '../components/Dropdown.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import { useToast } from '../components/Toast.jsx';
-import { Ar, Bi, STATUS_LABELS, TYPE_LABELS } from '../components/Bilingual.jsx';
+import { Ar, Bi, BiLines, PageTitle, STATUS_LABELS, TYPE_LABELS } from '../components/Bilingual.jsx';
 import { IconPlus, IconSearch, IconDownload, IconReceipt, IconDocument, IconCalendar, IconEye } from '../components/icons.jsx';
 
 const choices = (all, values, labels) => [
@@ -75,20 +75,18 @@ export default function Invoices() {
   return (
     <div className="content wide-content">
       <div className="dash-header items-header">
-        <div>
-          <h1 className="page-title">Invoices</h1>
-          <p className="items-title-ar"><Ar>الفواتير</Ar></p>
-          <div className="items-count">
-            <p>{cashier ? 'Invoices you created' : 'Invoices, credit notes and debit notes'}</p>
-            <p><Ar>{cashier ? 'الفواتير التي أنشأتها' : 'الفواتير والإشعارات الدائنة والمدينة'}</Ar></p>
-          </div>
-        </div>
+        <PageTitle
+          en="Invoices"
+          ar="الفواتير"
+          sub={cashier ? 'Invoices you created' : 'Invoices, credit notes and debit notes'}
+          subAr={cashier ? 'الفواتير التي أنشأتها' : 'الفواتير والإشعارات الدائنة والمدينة'}
+        />
         <div className="dash-actions">
           <button
             type="button"
             className="new-invoice"
             disabled={readOnly || !companyComplete}
-            title={!companyComplete ? 'Complete your company profile before creating invoices.' : ''}
+            title={!companyComplete ? 'Complete your company profile before creating invoices. / أكمل ملف الشركة قبل إنشاء الفواتير' : ''}
             onClick={() => navigate('/invoices/new')}
           >
             <IconPlus /> <Bi en="New invoice" ar="فاتورة جديدة" />
@@ -98,10 +96,17 @@ export default function Invoices() {
 
       {!companyComplete && (
         <div className="error" style={{ margin: '0 0 16px' }}>
-          Your company profile is incomplete — invoice creation is disabled until it's complete.
+          <BiLines
+            en="Your company profile is incomplete — invoice creation is disabled until it's complete."
+            ar="ملف الشركة غير مكتمل، ولا يمكن إنشاء الفواتير حتى يكتمل."
+          />
         </div>
       )}
-      {readOnly && <div className="readonly-banner" style={{ margin: '0 0 16px' }}>You have read-only access to invoices.</div>}
+      {readOnly && (
+        <div className="readonly-banner" style={{ margin: '0 0 16px' }}>
+          <BiLines en="You have read-only access to invoices." ar="لديك صلاحية الاطلاع فقط على الفواتير." />
+        </div>
+      )}
 
       <div className="month-cards">
         <MonthCard
@@ -194,16 +199,21 @@ export default function Invoices() {
               {filtered.map((inv) => (
                 <tr key={inv.id}>
                   <td>
-                    <Link to={`/invoices/${inv.id}`} className="recent-number">{inv.status === 'Draft' ? 'Draft' : inv.number}</Link>
+                    <Link to={`/invoices/${inv.id}`} className="recent-number">
+                      {inv.status === 'Draft' ? <Bi {...STATUS_LABELS.Draft} /> : inv.number}
+                    </Link>
                   </td>
                   <td className="muted"><Bi {...TYPE_LABELS[inv.type]} /></td>
-                  <td><span className="item-name">{inv.customer.name}</span></td>
+                  <td>
+                    <span className="item-name">{inv.customer.name}</span>
+                    {inv.customer.nameAr && <span className="sub"><Ar>{inv.customer.nameAr}</Ar></span>}
+                  </td>
                   <td className="muted">{issueDate(inv)}</td>
                   <td className="num strong">{money(inv.amount)}</td>
-                  <td><StatusBadge status={inv.status} bilingual /></td>
+                  <td><StatusBadge status={inv.status} /></td>
                   <td>
                     <div className="item-actions">
-                      <Link to={`/invoices/${inv.id}`} title="View invoice" aria-label={`View ${inv.number}`}>
+                      <Link to={`/invoices/${inv.id}`} title="View invoice / عرض الفاتورة" aria-label={`View ${inv.number}`}>
                         <IconEye />
                       </Link>
                     </div>
@@ -217,7 +227,9 @@ export default function Invoices() {
           <div className="empty-state"><Bi en="No documents match these filters." ar="لا توجد مستندات مطابقة." /></div>
         )}
       </section>
-      <p className="prototype-note">Sample data and changes are only kept for this session.</p>
+      <p className="prototype-note">
+        <BiLines en="Sample data and changes are only kept for this session." ar="هذه بيانات تجريبية، ولا تُحفظ التغييرات إلا خلال هذه الجلسة." />
+      </p>
     </div>
   );
 }

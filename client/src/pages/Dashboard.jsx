@@ -3,18 +3,32 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useDemoData } from '../context/DemoDataContext.jsx';
 import { isThisMonth, salesTotals } from '../invoicing.js';
+import { Bi, BiLines, PageTitle } from '../components/Bilingual.jsx';
 import Dropdown from '../components/Dropdown.jsx';
 import RecentInvoices from '../components/RecentInvoices.jsx';
 import SalesVatChart from '../components/SalesVatChart.jsx';
 import { IconShield, IconArrowRight, IconCalendar, IconPlus, IconWallet, IconPercent, IconDocument, IconUsers, IconTrend } from '../components/icons.jsx';
 
-const PERIODS = ['This month', 'Last month', 'Two months ago'];
-const MONTHS = ['Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'];
+const PERIODS = [
+  { value: 'This month', label: <Bi en="This month" ar="هذا الشهر" /> },
+  { value: 'Last month', label: <Bi en="Last month" ar="الشهر الماضي" /> },
+  { value: 'Two months ago', label: <Bi en="Two months ago" ar="قبل شهرين" /> },
+];
+const MONTHS = [
+  { en: 'Jul', ar: 'يوليو' },
+  { en: 'Aug', ar: 'أغسطس' },
+  { en: 'Sept', ar: 'سبتمبر' },
+  { en: 'Oct', ar: 'أكتوبر' },
+  { en: 'Nov', ar: 'نوفمبر' },
+  { en: 'Dec', ar: 'ديسمبر' },
+];
 // Demo six-month trend — illustrative only, not derived from real ledger data yet.
 const DEMO_SALES_TREND = [18170, 29210, 33860, 37940, 35980, 49910];
 const DEMO_VAT_TREND = [2370, 3810, 4430, 4960, 4700, 6510];
 
-function StatCard({ icon, iconBg, iconColor, trend, label, value, unit, compare }) {
+const amount = (n) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+function StatCard({ icon, iconBg, iconColor, trend, en, ar, value, unit, prior }) {
   return (
     <section className="stat-card">
       <div className="stat-top">
@@ -27,12 +41,17 @@ function StatCard({ icon, iconBg, iconColor, trend, label, value, unit, compare 
           </span>
         )}
       </div>
-      <h2 className="stat-label">{label}</h2>
+      <h2 className="stat-label"><Bi en={en} ar={ar} /></h2>
       <div className="stat-value">
         {value}
         {unit && <span className="unit">{unit}</span>}
       </div>
-      {compare && <p className="stat-compare">{compare}</p>}
+      <p className="stat-compare">
+        <BiLines
+          en={`vs. ${prior}${unit ? ' SAR' : ''} prior month`}
+          ar={`مقابل ${prior}${unit ? ' ر.س' : ''} في الشهر السابق`}
+        />
+      </p>
     </section>
   );
 }
@@ -40,7 +59,7 @@ function StatCard({ icon, iconBg, iconColor, trend, label, value, unit, compare 
 export default function Dashboard() {
   const { user } = useAuth();
   const { invoices, customers } = useDemoData();
-  const [period, setPeriod] = useState(PERIODS[0]);
+  const [period, setPeriod] = useState(PERIODS[0].value);
   const navigate = useNavigate();
 
   const canCreateInvoice = ['owner', 'accountant', 'cashier'].includes(user.role);
@@ -56,13 +75,15 @@ export default function Dashboard() {
   const activeCustomers = customers.filter((c) => !c.deleted).length;
 
   return (
-    <div className="content wide-content">
+    <div className="content wide-content dashboard">
       <div className="dash-header">
-        <div>
-          <div className="eyebrow">Workspace overview</div>
-          <h1 className="page-title">Welcome back, {firstName}</h1>
-          <p className="page-subtitle">Here's what's happening with your invoicing today.</p>
-        </div>
+        <PageTitle
+          eyebrow={{ en: 'Workspace overview', ar: 'نظرة عامة على مساحة العمل' }}
+          en={`Welcome back, ${firstName}`}
+          ar={`مرحبًا بعودتك، ${firstName}`}
+          sub="Here's what's happening with your invoicing today."
+          subAr="إليك مستجدات فواتيرك اليوم."
+        />
         <div className="dash-actions">
           <Dropdown label="Dashboard month" icon={<IconCalendar />} options={PERIODS} value={period} onChange={setPeriod} />
           {canCreateInvoice && (
@@ -70,10 +91,10 @@ export default function Dashboard() {
               type="button"
               className="new-invoice"
               disabled={!user.company.isProfileComplete}
-              title={!user.company.isProfileComplete ? 'Complete your company profile first.' : ''}
+              title={!user.company.isProfileComplete ? 'Complete your company profile first. / أكمل ملف الشركة أولًا.' : ''}
               onClick={() => navigate('/invoices/new')}
             >
-              <IconPlus /> New invoice
+              <IconPlus /> <Bi en="New invoice" ar="فاتورة جديدة" />
             </button>
           )}
         </div>
@@ -81,7 +102,10 @@ export default function Dashboard() {
 
       {!user.company.isProfileComplete && (
         <div className="error" style={{ marginTop: 16 }}>
-          Your company profile is incomplete. <Link to="/company-setup">Complete it</Link> before creating invoices.
+          <BiLines
+            en={<>Your company profile is incomplete. <Link to="/company-setup">Complete it</Link> before creating invoices.</>}
+            ar={<>ملف الشركة غير مكتمل. <Link to="/company-setup">أكمله</Link> قبل إنشاء الفواتير.</>}
+          />
         </div>
       )}
 
@@ -91,20 +115,22 @@ export default function Dashboard() {
           iconBg="#f0e9ff"
           iconColor="#673acd"
           trend="+36.5%"
-          value={totalSales.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          value={amount(totalSales)}
           unit="SAR"
-          label="Total sales"
-          compare={`vs. ${(totalSales * 0.73).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} SAR prior month`}
+          en="Total sales"
+          ar="إجمالي المبيعات"
+          prior={amount(totalSales * 0.73)}
         />
         <StatCard
           icon={<IconPercent />}
           iconBg="#e8f1ff"
           iconColor="#315fa7"
           trend="+36.5%"
-          value={totalVat.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          value={amount(totalVat)}
           unit="SAR"
-          label="VAT collected"
-          compare={`vs. ${(totalVat * 0.73).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} SAR prior month`}
+          en="VAT collected"
+          ar="الضريبة المحصّلة"
+          prior={amount(totalVat * 0.73)}
         />
         <StatCard
           icon={<IconDocument />}
@@ -112,8 +138,9 @@ export default function Dashboard() {
           iconColor="#207359"
           trend={issued > 0 ? '+500.0%' : undefined}
           value={String(issued)}
-          label="Invoices issued"
-          compare="vs. 1 prior month"
+          en="Invoices issued"
+          ar="الفواتير الصادرة"
+          prior={1}
         />
         {user.role !== 'cashier' && (
           <StatCard
@@ -122,17 +149,21 @@ export default function Dashboard() {
             iconColor="#9b416b"
             trend="+25.0%"
             value={String(activeCustomers)}
-            label="Active customers"
-            compare={`vs. ${Math.max(activeCustomers - 1, 0)} prior month`}
+            en="Active customers"
+            ar="العملاء النشطون"
+            prior={Math.max(activeCustomers - 1, 0)}
           />
         )}
       </div>
 
       <div className="dash-grid" style={{ marginTop: 20 }}>
         <div className="card" style={{ marginTop: 0 }}>
-          <h3>Sales &amp; VAT overview</h3>
+          <h3><Bi en="Sales &amp; VAT overview" ar="نظرة عامة على المبيعات والضريبة" /></h3>
           <p style={{ fontSize: 12.5, color: 'var(--text-faint)', marginTop: 2, marginBottom: 14 }}>
-            Six-month trend by issue date · SAR (demo data)
+            <BiLines
+              en="Six-month trend by issue date · SAR (demo data)"
+              ar="اتجاه ستة أشهر حسب تاريخ الإصدار (بيانات تجريبية)"
+            />
           </p>
           <SalesVatChart months={MONTHS} sales={DEMO_SALES_TREND} vat={DEMO_VAT_TREND} />
         </div>
@@ -149,23 +180,31 @@ export default function Dashboard() {
             <span className="zatca-mini-icon">
               <IconShield />
             </span>
-            <span className="zatca-phase">Phase 1</span>
+            <span className="zatca-phase"><Bi en="Phase 1" ar="المرحلة الأولى" /></span>
           </div>
-          <h3 className="zatca-title">ZATCA status</h3>
-          <p className="zatca-sub">Generation phase active</p>
+          <h3 className="zatca-title"><Bi en="ZATCA status" ar="حالة الفوترة الإلكترونية" /></h3>
+          <p className="zatca-sub"><Bi en="Generation phase active" ar="مرحلة الإصدار سارية" /></p>
           <div className="zatca-callout">
-            Set up Phase 2 to connect your workspace to ZATCA for clearance and reporting.
+            <BiLines
+              en="Set up Phase 2 to connect your workspace to ZATCA for clearance and reporting."
+              ar="قم بإعداد المرحلة الثانية (الربط والتكامل) لربط مساحة العمل بهيئة الزكاة والضريبة والجمارك من أجل الاعتماد والإبلاغ."
+            />
           </div>
           {user.role === 'owner' && (
             <Link to="/zatca-settings" className="zatca-link">
-              Set up Phase 2 <IconArrowRight />
+              <Bi en="Set up Phase 2" ar="إعداد المرحلة الثانية" /> <IconArrowRight />
             </Link>
           )}
         </section>
       </div>
 
       <RecentInvoices invoices={scopedInvoices} ownOnly={user.role === 'cashier'} />
-      <p className="prototype-note">Sample data and changes are only kept for this session.</p>
+      <p className="prototype-note">
+        <BiLines
+          en="Sample data and changes are only kept for this session."
+          ar="هذه بيانات تجريبية، ولا تُحفظ التغييرات إلا خلال هذه الجلسة."
+        />
+      </p>
 
     </div>
   );

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { api } from '../api/client.js';
+import { Ar, Bi, BiLines, Message } from '../components/Bilingual.jsx';
 
 export default function ResetPassword() {
   const [params] = useSearchParams();
@@ -36,13 +37,19 @@ export default function ResetPassword() {
             <div className="brand-mark">Z</div>
             <div>
               <div className="brand-name">ZATCA Invoicing</div>
-              <div className="brand-sub">E-Invoicing</div>
+              <div className="brand-sub"><Bi en="E-Invoicing" ar="الفوترة الإلكترونية" /></div>
             </div>
           </div>
           <h1>Invalid link</h1>
-          <p className="auth-subtitle">This password reset link is missing required information.</p>
+          <p className="page-title-ar"><Ar>رابط غير صالح</Ar></p>
+          <p className="auth-subtitle">
+            <BiLines
+              en="This password reset link is missing required information."
+              ar="رابط إعادة تعيين كلمة المرور هذا تنقصه معلومات مطلوبة."
+            />
+          </p>
           <Link className="link" to="/forgot-password">
-            Request a new link
+            <Bi en="Request a new link" ar="طلب رابط جديد" />
           </Link>
         </div>
       </div>
@@ -56,20 +63,30 @@ export default function ResetPassword() {
           <div className="brand-mark">Z</div>
           <div>
             <div className="brand-name">ZATCA Invoicing</div>
-            <div className="brand-sub">E-Invoicing</div>
+            <div className="brand-sub"><Bi en="E-Invoicing" ar="الفوترة الإلكترونية" /></div>
           </div>
         </div>
 
         <h1>Set a new password</h1>
-        <p className="auth-subtitle">Choose a strong password for your account.</p>
+        <p className="page-title-ar"><Ar>تعيين كلمة مرور جديدة</Ar></p>
+        <p className="auth-subtitle">
+          <BiLines en="Choose a strong password for your account." ar="اختر كلمة مرور قوية لحسابك." />
+        </p>
 
         <form onSubmit={onSubmit}>
-          <label>New password</label>
+          <label><Bi en="New password" ar="كلمة المرور الجديدة" /></label>
           <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} />
-          {error && <div className="error">{error}</div>}
-          {done && <div className="success">Password reset. Redirecting to sign in...</div>}
+          {error && <div className="error"><Message text={error} /></div>}
+          {done && (
+            <div className="success">
+              <BiLines
+                en="Password reset. Redirecting to sign in..."
+                ar="تمت إعادة تعيين كلمة المرور. جارٍ الانتقال إلى تسجيل الدخول..."
+              />
+            </div>
+          )}
           <button type="submit" disabled={loading} style={{ width: '100%' }}>
-            {loading ? 'Saving...' : 'Reset password'}
+            {loading ? <Bi en="Saving..." ar="جارٍ الحفظ..." /> : <Bi en="Reset password" ar="إعادة تعيين كلمة المرور" />}
           </button>
         </form>
       </div>

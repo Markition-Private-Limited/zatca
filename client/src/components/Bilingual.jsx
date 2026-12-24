@@ -1,3 +1,6 @@
+// Everything on screen is in English and Arabic. These are the shared words and the ways to show both.
+import { messageAr } from '../messages.js';
+
 export const VAT_AR = { 'Standard 15%': 'أساسية 15%', 'Zero-rated 0%': 'صفرية 0%', Exempt: 'معفاة' };
 export const CATEGORY_AR = { Services: 'خدمات', Goods: 'سلع' };
 
@@ -17,6 +20,12 @@ export const STATUS_LABELS = {
 export const CUSTOMER_TYPES = {
   B2B: { en: 'Business (B2B)', ar: 'منشأة (B2B)' },
   B2C: { en: 'Individual (B2C)', ar: 'فرد (B2C)' },
+};
+export const ROLE_LABELS = {
+  owner: { en: 'Owner', ar: 'المالك' },
+  accountant: { en: 'Accountant', ar: 'محاسب' },
+  cashier: { en: 'Cashier', ar: 'أمين صندوق' },
+  viewer: { en: 'Viewer', ar: 'مشاهد' },
 };
 
 // ZATCA "other buyer ID" schemes
@@ -40,9 +49,36 @@ export const Ar = ({ children }) => (
   </span>
 );
 
-// "English / العربية" on one line
+// "English / العربية" on one line: labels, buttons, table headings
 export const Bi = ({ en, ar }) => (
   <span>
     {en} <span aria-hidden="true">/</span> <Ar>{ar}</Ar>
   </span>
+);
+
+// English with the Arabic on the line below: sentences, hints, menu items
+export const BiLines = ({ en, ar }) => (
+  <span className="bi-lines">
+    {en}
+    <Ar>{ar}</Ar>
+  </span>
+);
+
+// A message that is only known in English when it arrives, such as a server error
+export const Message = ({ text }) => {
+  const ar = messageAr(text);
+  return ar ? <BiLines en={text} ar={ar} /> : text;
+};
+
+// The heading of a page
+export const PageTitle = ({ eyebrow, en, ar, sub, subAr }) => (
+  <div>
+    {eyebrow && <div className="eyebrow"><Bi {...eyebrow} /></div>}
+    <h1 className="page-title">{en}</h1>
+    <p className="page-title-ar"><Ar>{ar}</Ar></p>
+    <div className="page-sub">
+      <p>{sub}</p>
+      <p><Ar>{subAr}</Ar></p>
+    </div>
+  </div>
 );

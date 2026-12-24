@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { Bi, BiLines } from './Bilingual.jsx';
 import InvoiceTable from './InvoiceTable.jsx';
 import { IconArrowRight } from './icons.jsx';
 
@@ -7,14 +8,22 @@ export default function RecentInvoices({ invoices, ownOnly }) {
     <section className="card recent-card">
       <div className="recent-head">
         <div>
-          <h3>Recent invoices{ownOnly && <span className="recent-own"> (yours only)</span>}</h3>
-          <p>Your latest invoices and their status.</p>
+          <h3>
+            <Bi
+              en={<>Recent invoices{ownOnly && <span className="recent-own"> (yours only)</span>}</>}
+              ar={<>أحدث الفواتير{ownOnly && <span className="recent-own"> (فواتيرك فقط)</span>}</>}
+            />
+          </h3>
+          <p><BiLines en="Your latest invoices and their status." ar="أحدث فواتيرك وحالتها." /></p>
         </div>
         <Link to="/invoices" className="recent-all">
-          View all invoices <IconArrowRight />
+          <Bi en="View all invoices" ar="عرض جميع الفواتير" /> <IconArrowRight />
         </Link>
       </div>
-      <InvoiceTable invoices={invoices.slice(0, 5)} emptyText="No invoices yet." />
+      <InvoiceTable
+        invoices={invoices.slice(0, 5)}
+        emptyText={<BiLines en="No invoices yet." ar="لا توجد فواتير بعد." />}
+      />
     </section>
   );
 }

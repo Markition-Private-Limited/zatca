@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import { Ar, Bi, BiLines, Message } from '../components/Bilingual.jsx';
 
 export default function AcceptInvite() {
   const [params] = useSearchParams();
@@ -34,7 +35,10 @@ export default function AcceptInvite() {
       <div className="auth-shell">
         <div className="auth-card">
           <h1>Invalid invite</h1>
-          <p className="auth-subtitle">This invite link is missing required information.</p>
+          <p className="page-title-ar"><Ar>دعوة غير صالحة</Ar></p>
+          <p className="auth-subtitle">
+            <BiLines en="This invite link is missing required information." ar="رابط الدعوة هذا تنقصه معلومات مطلوبة." />
+          </p>
         </div>
       </div>
     );
@@ -47,21 +51,24 @@ export default function AcceptInvite() {
           <div className="brand-mark">Z</div>
           <div>
             <div className="brand-name">ZATCA Invoicing</div>
-            <div className="brand-sub">E-Invoicing</div>
+            <div className="brand-sub"><Bi en="E-Invoicing" ar="الفوترة الإلكترونية" /></div>
           </div>
         </div>
 
         <h1>Join your team</h1>
-        <p className="auth-subtitle">Accepting invite for {email}</p>
+        <p className="page-title-ar"><Ar>الانضمام إلى فريقك</Ar></p>
+        <p className="auth-subtitle">
+          <BiLines en={`Accepting invite for ${email}`} ar={<>قبول الدعوة الموجهة إلى <bdi>{email}</bdi></>} />
+        </p>
 
         <form onSubmit={onSubmit}>
-          <label>Mobile number</label>
+          <label><Bi en="Mobile number" ar="رقم الجوال" /></label>
           <input
             value={form.mobile}
             onChange={(e) => setForm({ ...form, mobile: e.target.value })}
             required
           />
-          <label>Set a password</label>
+          <label><Bi en="Set a password" ar="تعيين كلمة مرور" /></label>
           <input
             type="password"
             value={form.password}
@@ -69,9 +76,13 @@ export default function AcceptInvite() {
             required
             minLength={8}
           />
-          {error && <div className="error">{error}</div>}
+          {error && <div className="error"><Message text={error} /></div>}
           <button type="submit" disabled={loading} style={{ width: '100%' }}>
-            {loading ? 'Joining...' : 'Accept invite & sign in'}
+            {loading ? (
+              <BiLines en="Joining..." ar="جارٍ الانضمام..." />
+            ) : (
+              <BiLines en="Accept invite & sign in" ar="قبول الدعوة وتسجيل الدخول" />
+            )}
           </button>
         </form>
       </div>

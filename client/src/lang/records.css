@@ -1,0 +1,28 @@
+/* temporary: merged into index.css when the translation is done */
+
+/* the Arabic font's own line height is twice the English one and would push everything below down */
+:is(.readonly-banner, .prototype-note, .error) .ar { line-height: 1.5; }
+.doc-title .page-title { line-height: 1.2; }
+.inv-field > small { line-height: 15px; }
+.inv-cell-label { line-height: 15px; }
+:is(.documents, .doc-lines) .sub { font-size: 12px; line-height: 17px; }
+
+/* both names of a customer or item, inside the height of the field */
+.inv-field > .period { min-width: 0; } /* or a long name is wider than a phone */
+.inv-layout .period .bi-lines { line-height: 17px; }
+.inv-layout .period .bi-lines .ar { overflow: hidden; text-overflow: ellipsis; font-size: 12px; font-weight: 400; color: var(--text-muted); }
+
+@media (max-width: 560px) {
+  /* the Arabic of the labels that come from the style sheet, below the English */
+  .catalog td:nth-child(4)::after { content: 'غير شامل الضريبة'; }
+  .catalog td:nth-child(6)::after { content: 'شامل الضريبة'; }
+  .doc-lines td[data-label]::after { content: attr(data-label-ar); }
+  :is(.catalog td:nth-child(4), .catalog td:nth-child(6), .doc-lines td[data-label])::after { display: block; font: 400 12px/17px 'Noto Sans Arabic', sans-serif; text-align: left; color: var(--text-muted); }
+  .catalog td:nth-child(4) { justify-self: end; }
+  .customers td:nth-child(3)::before { content: 'VAT / الرقم الضريبي '; font-family: Inter, 'Noto Sans Arabic', sans-serif; line-height: 17px; unicode-bidi: isolate; }
+
+  /* English above Arabic, where one line would be too long */
+  :is(.inv-cell-label, .item-form-actions, .type-cards small) span[aria-hidden] { display: none; }
+  :is(.inv-cell-label, .item-form-actions, .type-cards small) .ar { display: block; line-height: 1.4; }
+  :is(.inv-cell-label, .type-cards small) .ar { text-align: left; }
+}

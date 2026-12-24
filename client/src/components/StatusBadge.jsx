@@ -7,12 +7,11 @@ const COLORS = {
   Cancelled: { bg: '#fdecea', text: '#b3261e' },
 };
 
-export default function StatusBadge({ status, bilingual }) {
+export default function StatusBadge({ status }) {
   const c = COLORS[status] || COLORS.Draft;
-  const label = STATUS_LABELS[status];
   return (
-    <span className={`badge status-badge${bilingual ? ' bilingual' : ''}`} style={{ background: c.bg, color: c.text }}>
-      {bilingual ? <Bi {...label} /> : <><span className="status-dot" />{label.en}</>}
+    <span className="badge status-badge" style={{ background: c.bg, color: c.text }}>
+      <Bi {...STATUS_LABELS[status]} />
     </span>
   );
 }

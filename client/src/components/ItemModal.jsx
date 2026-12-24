@@ -24,15 +24,15 @@ export default function ItemModal({ item, onClose, onSave }) {
       <form className="item-form" onSubmit={submit}>
         <label>
           <span><Bi en="Name (English)" ar="الاسم (بالإنجليزية)" /> *</span>
-          <input required maxLength={120} placeholder="e.g. Consulting hour" value={form.name} onChange={set('name')} />
+          <input required maxLength={120} placeholder="e.g. / مثال: Consulting hour" value={form.name} onChange={set('name')} />
         </label>
         <label>
           <span><Bi en="Name (Arabic)" ar="الاسم (بالعربية)" /></span>
-          <input lang="ar" dir="rtl" maxLength={120} placeholder="اسم الصنف" value={form.nameAr} onChange={set('nameAr')} />
+          <input lang="ar" dir="rtl" maxLength={120} placeholder="اسم الصنف / Item name" value={form.nameAr} onChange={set('nameAr')} />
         </label>
         <label className="span-2">
           <span><Bi en="Description" ar="الوصف" /></span>
-          <textarea rows={2} dir="auto" maxLength={500} placeholder="Optional details shown under the item name" value={form.description} onChange={set('description')} />
+          <textarea rows={2} dir="auto" maxLength={500} placeholder="Optional details shown under the item name / تفاصيل اختيارية تظهر تحت اسم الصنف" value={form.description} onChange={set('description')} />
         </label>
         <label>
           <span><Bi en="Price (SAR, excl. VAT)" ar="السعر غير شامل الضريبة" /> *</span>
@@ -40,11 +40,11 @@ export default function ItemModal({ item, onClose, onSave }) {
         </label>
         <label>
           <span><Bi en="Unit" ar="الوحدة" /></span>
-          <input dir="auto" maxLength={40} placeholder="e.g. pcs, kg, hour" value={form.unit} onChange={set('unit')} />
+          <input dir="auto" maxLength={40} placeholder="e.g. pcs, kg, hour / مثال: قطعة، كجم، ساعة" value={form.unit} onChange={set('unit')} />
         </label>
         <label>
           <span><Bi en="Code" ar="الرمز" /></span>
-          <input maxLength={40} placeholder="Assigned automatically if left blank" value={form.code} onChange={set('code')} />
+          <input maxLength={40} placeholder="Automatic if blank / تلقائي إذا تُرك فارغًا" value={form.code} onChange={set('code')} />
         </label>
         <div className="field">
           <span><Bi en="Category" ar="الفئة" /></span>

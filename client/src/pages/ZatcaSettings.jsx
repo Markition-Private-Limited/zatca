@@ -1,14 +1,21 @@
 import { useAuth } from '../context/AuthContext.jsx';
+import { useToast } from '../components/Toast.jsx';
+import { Bi, BiLines, PageTitle } from '../components/Bilingual.jsx';
 
 export default function ZatcaSettings() {
   const { user } = useAuth();
+  const toast = useToast();
   const canManage = user.role === 'owner';
 
   return (
-    <div className="content">
-      <div className="eyebrow">Settings</div>
-      <h1 className="page-title">ZATCA settings</h1>
-      <p className="page-subtitle">Your e-invoicing compliance status with ZATCA.</p>
+    <div className="content settings">
+      <PageTitle
+        eyebrow={{ en: 'Settings', ar: 'الإعدادات' }}
+        en="ZATCA settings"
+        ar="إعدادات الزكاة والضريبة"
+        sub="Your e-invoicing compliance status with ZATCA."
+        subAr="حالة التزامك بمتطلبات الفوترة الإلكترونية لدى هيئة الزكاة والضريبة والجمارك."
+      />
 
       <div className="card">
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 16 }}>
@@ -30,13 +37,26 @@ export default function ZatcaSettings() {
           </div>
           <div style={{ flex: 1 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ margin: 0 }}>Phase 1 — Generation</h3>
-              <span className="badge">Active</span>
+              <h3 style={{ margin: 0 }}><Bi en="Phase 1 — Generation" ar="المرحلة الأولى — الإصدار" /></h3>
+              <span className="badge"><Bi en="Active" ar="سارية" /></span>
             </div>
             <p style={{ fontSize: 13.5, color: 'var(--text-muted)', marginTop: 8 }}>
-              Your workspace is currently in <strong>Phase 1</strong>: invoices are generated in a compliant
-              format, but not yet cleared or reported with ZATCA automatically. Phase 2 adds integration for
-              real-time clearance (B2B) and reporting (B2C) through the ZATCA platform.
+              <BiLines
+                en={
+                  <>
+                    Your workspace is currently in <strong>Phase 1</strong>: invoices are generated in a compliant
+                    format, but not yet cleared or reported with ZATCA automatically. Phase 2 adds integration for
+                    real-time clearance (B2B) and reporting (B2C) through the ZATCA platform.
+                  </>
+                }
+                ar={
+                  <>
+                    مساحة عملك حاليًا في <strong>المرحلة الأولى</strong>: يتم إصدار الفواتير بصيغة متوافقة مع المتطلبات، لكن
+                    لا يتم بعد اعتمادها أو الإبلاغ عنها تلقائيًا لدى هيئة الزكاة والضريبة والجمارك. تضيف المرحلة الثانية الربط
+                    والتكامل لاعتماد فواتير المنشآت (B2B) لحظيًا والإبلاغ عن فواتير الأفراد (B2C) عبر منصة الهيئة.
+                  </>
+                }
+              />
             </p>
 
             <div
@@ -49,15 +69,24 @@ export default function ZatcaSettings() {
               }}
             >
               <p style={{ margin: 0, fontSize: 13.5 }}>
-                Set up Phase 2 to connect your workspace to ZATCA for clearance and reporting.
+                <BiLines
+                  en="Set up Phase 2 to connect your workspace to ZATCA for clearance and reporting."
+                  ar="قم بإعداد المرحلة الثانية (الربط والتكامل) لربط مساحة العمل بهيئة الزكاة والضريبة والجمارك من أجل الاعتماد والإبلاغ."
+                />
               </p>
               <button
                 disabled={!canManage}
-                title={!canManage ? 'Only the workspace owner can set up Phase 2.' : ''}
-                onClick={() => alert('Demo only: Phase 2 onboarding is not implemented yet.')}
+                title={!canManage ? 'Only the workspace owner can set up Phase 2. / إعداد المرحلة الثانية متاح لمالك مساحة العمل فقط' : ''}
+                onClick={() =>
+                  toast({
+                    info: true,
+                    en: 'Demo only: Phase 2 onboarding is not implemented yet.',
+                    ar: 'للعرض التجريبي فقط: إعداد المرحلة الثانية غير متاح بعد.',
+                  })
+                }
                 style={{ marginTop: 12 }}
               >
-                Set up Phase 2 →
+                <Bi en="Set up Phase 2" ar="إعداد المرحلة الثانية" /> →
               </button>
             </div>
           </div>
@@ -65,7 +94,12 @@ export default function ZatcaSettings() {
       </div>
 
       {!canManage && (
-        <div className="readonly-banner">Only the workspace owner can change ZATCA settings.</div>
+        <div className="readonly-banner">
+          <BiLines
+            en="Only the workspace owner can change ZATCA settings."
+            ar="تغيير إعدادات الزكاة والضريبة متاح لمالك مساحة العمل فقط."
+          />
+        </div>
       )}
     </div>
   );

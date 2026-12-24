@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigationType } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { NAV_SECTIONS } from '../access.js';
 import { cascadeIn, moveHighlight } from '../pageMotion.js';
+import { Bi, BiLines, ROLE_LABELS } from './Bilingual.jsx';
 import {
   IconDashboard,
   IconInvoices,
@@ -35,7 +36,7 @@ function initials(name) {
   return (words[0][0] + words[1][0]).toUpperCase();
 }
 
-export default function AppShell({ children, breadcrumb }) {
+export default function AppShell({ children, en, ar }) {
   const { user, logout } = useAuth();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false); // slide-out menu on small screens
@@ -91,15 +92,19 @@ export default function AppShell({ children, breadcrumb }) {
           <div className="brand-mark">Z</div>
           <div style={{ minWidth: 0 }}>
             <div className="brand-name">ZATCA Invoicing</div>
-            <div className="brand-sub-inline">E-Invoicing</div>
+            <div className="brand-sub-inline"><BiLines en="E-Invoicing" ar="الفوترة الإلكترونية" /></div>
           </div>
         </div>
 
         <div className="sidebar-workspace">
           <div className="workspace-avatar">{initials(user.company?.legalNameEn || user.email)}</div>
           <div style={{ minWidth: 0 }}>
-            <div className="workspace-name" title={user.company?.legalNameEn}>{user.company?.legalNameEn || 'Your company'}</div>
-            <div className="workspace-sub">{user.company?.isTrialActive ? 'Trial workspace' : 'Workspace'}</div>
+            <div className="workspace-name" title={[user.company?.legalNameEn, user.company?.legalNameAr].filter(Boolean).join(' / ')}>
+              {user.company?.legalNameEn || <Bi en="Company" ar="الشركة" />}
+            </div>
+            <div className="workspace-sub">
+              {user.company?.isTrialActive ? <Bi en="Trial workspace" ar="تجريبية" /> : <Bi en="Workspace" ar="مساحة العمل" />}
+            </div>
           </div>
         </div>
 
@@ -113,8 +118,8 @@ export default function AppShell({ children, breadcrumb }) {
             });
             if (items.length === 0) return null;
             return (
-              <div key={section.group}>
-                <p className="nav-group-label">{section.group}</p>
+              <div key={section.group.en}>
+                <p className="nav-group-label"><Bi {...section.group} /></p>
                 <div className="nav-group-items">
                   {items.map((item) => {
                     const Icon = ICONS[item.icon];
@@ -125,7 +130,7 @@ export default function AppShell({ children, breadcrumb }) {
                         className={`nav-item${location.pathname === item.to || (item.to !== '/' && location.pathname.startsWith(`${item.to}/`)) ? ' active' : ''}`}
                       >
                         {Icon && <Icon />}
-                        {item.label}
+                        <BiLines en={item.en} ar={item.ar} />
                       </Link>
                     );
                   })}
@@ -140,16 +145,16 @@ export default function AppShell({ children, breadcrumb }) {
         <div className="sidebar-footer-wrap">
           <div className="nav-item sidebar-help-item" style={{ cursor: 'default' }}>
             <IconHelp />
-            Help &amp; support
+            <BiLines en="Help &amp; support" ar="المساعدة والدعم" />
           </div>
 
           <div className="sidebar-footer">
             <div className="user-avatar">{initials(user.email.split('@')[0])}</div>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div className="user-name">{user.email.split('@')[0]}</div>
-              <div className="user-role">{user.role === 'owner' ? 'Workspace owner' : user.role}</div>
+              <div className="user-role"><Bi {...ROLE_LABELS[user.role]} /></div>
             </div>
-            <span className="link" onClick={logout} title="Sign out" style={{ fontSize: 16 }}>
+            <span className="link" onClick={logout} title="Sign out / تسجيل الخروج" style={{ fontSize: 16 }}>
               ⏻
             </span>
           </div>
@@ -169,11 +174,14 @@ export default function AppShell({ children, breadcrumb }) {
             <IconMenu />
           </button>
           <span className="breadcrumb">
-            Workspace {breadcrumb && <> &gt; <strong>{breadcrumb}</strong></>}
+            <span className="breadcrumb-root"><Bi en="Workspace" ar="مساحة العمل" /> &gt; </span>
+            <strong><Bi en={en} ar={ar} /></strong>
           </span>
           <div className="topbar-spacer" />
-          {user.role === 'viewer' && <span className="badge">Read-only</span>}
-          <span className="badge">{user.company?.isTrialActive ? 'Trial active' : 'Trial ended'}</span>
+          {user.role === 'viewer' && <span className="badge"><Bi en="Read-only" ar="للقراءة فقط" /></span>}
+          <span className="badge">
+            {user.company?.isTrialActive ? <Bi en="Trial active" ar="الفترة التجريبية سارية" /> : <Bi en="Trial ended" ar="انتهت الفترة التجريبية" />}
+          </span>
           <span className="bell-icon">
             <IconBell />
             <span className="bell-dot" />

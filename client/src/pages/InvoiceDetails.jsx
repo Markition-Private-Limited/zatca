@@ -8,7 +8,7 @@ import InfoList, { customerRows } from '../components/InfoList.jsx';
 import Modal from '../components/Modal.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import { useToast } from '../components/Toast.jsx';
-import { Ar, Bi, TYPE_LABELS } from '../components/Bilingual.jsx';
+import { Ar, Bi, BiLines, STATUS_LABELS, TYPE_LABELS } from '../components/Bilingual.jsx';
 import { IconArrowLeft, IconBan, IconCheck, IconFileMinus, IconFilePlus, IconPrinter } from '../components/icons.jsx';
 
 export default function InvoiceDetails() {
@@ -44,13 +44,13 @@ export default function InvoiceDetails() {
     <div className="content wide-content">
       <div className="dash-header items-header">
         <div className="doc-title">
-          <Link to="/invoices" className="doc-back" title="Back to invoices" aria-label="Back to invoices">
+          <Link to="/invoices" className="doc-back" title="Back to invoices / العودة إلى الفواتير" aria-label="Back to invoices">
             <IconArrowLeft />
           </Link>
           <div>
-            <h1 className="page-title">{draft ? 'Draft' : inv.number}</h1>
+            <h1 className="page-title">{draft ? <Bi {...STATUS_LABELS.Draft} /> : inv.number}</h1>
             <p className="doc-type">
-              <Bi {...TYPE_LABELS[inv.type]} /> <StatusBadge status={inv.status} bilingual />
+              <Bi {...TYPE_LABELS[inv.type]} /> <StatusBadge status={inv.status} />
             </p>
           </div>
         </div>
@@ -129,11 +129,14 @@ export default function InvoiceDetails() {
               {inv.lines.map((line, index) => (
                 <tr key={index}>
                   <td className="muted">{index + 1}</td>
-                  <td><span className="item-name">{line.description}</span></td>
-                  <td className="num" data-label="Qty">{line.qty}</td>
-                  <td className="num" data-label="Unit price">{money(line.unitPrice)}</td>
-                  {discounted && <td className="num" data-label="Discount">{money(line.discount)}</td>}
-                  <td className="num" data-label="VAT">{vatRate(line.vatCategory) * 100}%</td>
+                  <td>
+                    <span className="item-name">{line.description}</span>
+                    {line.descriptionAr && <span className="sub"><Ar>{line.descriptionAr}</Ar></span>}
+                  </td>
+                  <td className="num" data-label="Qty" data-label-ar="الكمية">{line.qty}</td>
+                  <td className="num" data-label="Unit price" data-label-ar="سعر الوحدة">{money(line.unitPrice)}</td>
+                  {discounted && <td className="num" data-label="Discount" data-label-ar="الخصم">{money(line.discount)}</td>}
+                  <td className="num" data-label="VAT" data-label-ar="الضريبة">{vatRate(line.vatCategory) * 100}%</td>
                   <td className="num strong">{money(lineTotals(line).total)}</td>
                 </tr>
               ))}
@@ -159,7 +162,12 @@ export default function InvoiceDetails() {
           />
         </section>
       )}
-      <p className="prototype-note">Sample data. Totals are a demo calculation, not a ZATCA-authoritative amount.</p>
+      <p className="prototype-note">
+        <BiLines
+          en="Sample data. Totals are a demo calculation, not a ZATCA-authoritative amount."
+          ar="بيانات تجريبية. الإجماليات ناتجة عن حساب تجريبي، وليست مبالغ معتمدة من هيئة الزكاة والضريبة والجمارك."
+        />
+      </p>
 
       {voiding && (
         <Modal title={`Void ${inv.number}?`} subtitle={<Ar>إلغاء {inv.number}؟</Ar>} onClose={() => setVoiding(false)}>

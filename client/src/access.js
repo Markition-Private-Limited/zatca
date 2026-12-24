@@ -31,21 +31,21 @@ export function canAccessRoute(role, path) {
 
 export const NAV_SECTIONS = [
   {
-    group: 'Workspace',
+    group: { en: 'Workspace', ar: 'مساحة العمل' },
     items: [
-      { to: '/', label: 'Dashboard', icon: 'dashboard' },
-      { to: '/invoices', label: 'Invoices', icon: 'invoices' },
-      { to: '/customers', label: 'Customers', icon: 'customers', hideFor: [ROLES.CASHIER] },
-      { to: '/items', label: 'Items & services', icon: 'items', hideFor: [ROLES.CASHIER] },
-      { to: '/reports', label: 'Reports', icon: 'reports', hideFor: [ROLES.CASHIER] },
+      { to: '/', en: 'Dashboard', ar: 'لوحة التحكم', icon: 'dashboard' },
+      { to: '/invoices', en: 'Invoices', ar: 'الفواتير', icon: 'invoices' },
+      { to: '/customers', en: 'Customers', ar: 'العملاء', icon: 'customers', hideFor: [ROLES.CASHIER] },
+      { to: '/items', en: 'Items & services', ar: 'الأصناف والخدمات', icon: 'items', hideFor: [ROLES.CASHIER] },
+      { to: '/reports', en: 'Reports', ar: 'التقارير', icon: 'reports', hideFor: [ROLES.CASHIER] },
     ],
   },
   {
-    group: 'Settings',
+    group: { en: 'Settings', ar: 'الإعدادات' },
     items: [
-      { to: '/zatca-settings', label: 'ZATCA settings', icon: 'shield', hideFor: [ROLES.CASHIER] },
-      { to: '/company-setup', label: 'Company settings', icon: 'gear', roles: [ROLES.OWNER, ROLES.VIEWER] },
-      { to: '/team', label: 'Team & roles', icon: 'team', roles: [ROLES.OWNER] },
+      { to: '/zatca-settings', en: 'ZATCA settings', ar: 'إعدادات الزكاة والضريبة', icon: 'shield', hideFor: [ROLES.CASHIER] },
+      { to: '/company-setup', en: 'Company settings', ar: 'إعدادات الشركة', icon: 'gear', roles: [ROLES.OWNER, ROLES.VIEWER] },
+      { to: '/team', en: 'Team & roles', ar: 'الفريق والأدوار', icon: 'team', roles: [ROLES.OWNER] },
     ],
   },
 ];

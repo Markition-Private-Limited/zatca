@@ -1,0 +1,28 @@
+/* temporary: merged into index.css when the translation is done */
+
+/* ---------- Reports and settings pages ---------- */
+
+:is(.reports, .settings) { container-type: inline-size; text-align: left; }
+/* the Arabic font's own line height is twice the English one and would stretch every label, heading and row */
+:is(.reports, .settings) :is([aria-hidden] + .ar, .sub .ar) { line-height: 1; }
+:is(.reports, .settings) :is(.page-sub, .bi-lines) .ar { line-height: 1.5; }
+.reports .sub { display: block; font-size: 12px; color: var(--text-muted); }
+.settings .success { overflow-wrap: anywhere; } /* a long email stays inside the box */
+
+/* where one line is too narrow the Arabic goes below the English, in the whole row, so its fields and figures still line up */
+@container (max-width: 1130px) {
+  .reports :is(.toolbar, .row, th, td:nth-child(3)) [aria-hidden] { display: none; }
+  .reports :is(.toolbar, .row, th, td:nth-child(3)) .ar { display: block; line-height: 1.2; }
+}
+@container (max-width: 690px) {
+  .settings :is(h3, label, th, .card .badge) [aria-hidden] { display: none; }
+  .settings :is(h3, label, th, .card .badge) .ar { display: block; line-height: 1.2; }
+  .settings .card .badge { border-radius: 8px; }
+  .settings button .ar { display: inline-block; line-height: 1.2; }
+}
+@container (max-width: 416px) { .settings p + button [aria-hidden] { display: none; } } /* here the Phase 2 button takes two lines */
+/* the card scrolls sideways on phones, so the rows can stay low */
+@media (max-width: 640px) { .reports table { min-width: 700px; } }
+
+/* the Phase 2 message is longer than a phone's line */
+.toast.info .ar { display: inline-block; white-space: normal; text-align: left; }

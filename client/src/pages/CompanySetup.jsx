@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import { api } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { isViewer } from '../access.js';
+import { Bi, BiLines, Message, PageTitle } from '../components/Bilingual.jsx';
 
-const LAYOUT_OPTIONS = ['Standard', 'Compact', 'Branded'];
+const LAYOUT_OPTIONS = { Standard: 'قياسي', Compact: 'مضغوط', Branded: 'بهوية الشركة' };
 
 const emptyAddress = {
   buildingNumber: '',
@@ -28,12 +29,12 @@ export default function CompanySetup() {
   });
   const [status, setStatus] = useState(null);
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
+  const [success, setSuccess] = useState(null);
   const [loading, setLoading] = useState(false);
 
   // Logo + invoice layout preference are UI stubs only (not persisted to the server yet).
   const [logoPreview, setLogoPreview] = useState(null);
-  const [layout, setLayout] = useState(LAYOUT_OPTIONS[0]);
+  const [layout, setLayout] = useState('Standard');
 
   const onLogoChange = (e) => {
     const file = e.target.files?.[0];
@@ -63,12 +64,12 @@ export default function CompanySetup() {
   const onSubmit = async (e) => {
     e.preventDefault();
     setError('');
-    setSuccess('');
+    setSuccess(null);
     setLoading(true);
     try {
       const { company } = await api.updateCompany(form);
       setStatus(company);
-      setSuccess('Company profile saved.');
+      setSuccess({ en: 'Company profile saved.', ar: 'تم حفظ ملف الشركة.' });
     } catch (err) {
       setError(err.data?.error || err.message);
     } finally {
@@ -77,126 +78,139 @@ export default function CompanySetup() {
   };
 
   return (
-    <div className="content">
-      <div className="eyebrow">Settings</div>
-      <h1 className="page-title">Company settings</h1>
-      <p className="page-subtitle">
-        Manage your seller information and VAT identity. These details appear on every invoice and must
-        be complete before any invoice can be issued.
-        {status && (
+    <div className="content settings">
+      <PageTitle
+        eyebrow={{ en: 'Settings', ar: 'الإعدادات' }}
+        en="Company settings"
+        ar="إعدادات الشركة"
+        sub={
           <>
-            {' '}
-            <span className="badge" style={!status.isProfileComplete ? { background: '#fdecea', color: '#b3261e' } : undefined}>
-              {status.isProfileComplete ? 'complete' : 'incomplete'}
-            </span>
+            Manage your seller information and VAT identity. These details appear on every invoice and must
+            be complete before any invoice can be issued.
+            {status && (
+              <>
+                {' '}
+                <span className="badge" style={!status.isProfileComplete ? { background: '#fdecea', color: '#b3261e' } : undefined}>
+                  {status.isProfileComplete ? <Bi en="complete" ar="مكتملة" /> : <Bi en="incomplete" ar="غير مكتملة" />}
+                </span>
+              </>
+            )}
           </>
-        )}
-      </p>
+        }
+        subAr="إدارة بيانات البائع والبيانات الضريبية لشركتك. تظهر هذه البيانات في كل فاتورة، ويجب استكمالها قبل إصدار أي فاتورة."
+      />
 
-      {readOnly && <div className="readonly-banner">You have read-only access to company settings.</div>}
+      {readOnly && (
+        <div className="readonly-banner" style={{ marginTop: 30 }}>
+          <BiLines en="You have read-only access to company settings." ar="لديك صلاحية الاطلاع فقط على إعدادات الشركة." />
+        </div>
+      )}
 
       <div className="card">
-        <h3>Legal identity</h3>
+        <h3><Bi en="Legal identity" ar="البيانات القانونية" /></h3>
         <p style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 0, marginBottom: 4 }}>
-          Your registered legal name in both languages.
+          <BiLines en="Your registered legal name in both languages." ar="الاسم القانوني المسجل لشركتك باللغتين." />
         </p>
         <form onSubmit={onSubmit}>
         <fieldset disabled={readOnly} style={{ border: 'none', margin: 0, padding: 0 }}>
           <div className="row">
             <div>
-              <label>Legal name (English)</label>
+              <label><Bi en="Legal name (English)" ar="الاسم القانوني (بالإنجليزية)" /></label>
               <input name="legalNameEn" value={form.legalNameEn} onChange={onField} required />
             </div>
             <div>
-              <label>Legal name (Arabic)</label>
+              <label><Bi en="Legal name (Arabic)" ar="الاسم القانوني (بالعربية)" /></label>
               <input name="legalNameAr" value={form.legalNameAr} onChange={onField} required dir="rtl" />
             </div>
           </div>
 
           <div className="row">
             <div>
-              <label>VAT number</label>
+              <label><Bi en="VAT number" ar="الرقم الضريبي" /></label>
               <input name="vatNumber" value={form.vatNumber} onChange={onField} required pattern="3\d{13}3" />
               <p style={{ fontSize: 12, color: 'var(--text-faint)', marginTop: 6 }}>
-                Exactly 15 digits, starting and ending with 3.
+                <BiLines en="Exactly 15 digits, starting and ending with 3." ar="15 رقمًا بالضبط، يبدأ وينتهي بالرقم 3." />
               </p>
             </div>
             <div>
-              <label>CR number</label>
+              <label><Bi en="CR number" ar="رقم السجل التجاري" /></label>
               <input name="crNumber" value={form.crNumber} onChange={onField} required />
             </div>
           </div>
 
-          <h3 style={{ marginTop: 28 }}>National address</h3>
+          <h3 style={{ marginTop: 28 }}><Bi en="National address" ar="العنوان الوطني" /></h3>
           <p style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 0, marginBottom: 4 }}>
-            Your registered business address for invoicing.
+            <BiLines en="Your registered business address for invoicing." ar="عنوان شركتك المسجل لأغراض الفوترة." />
           </p>
 
           <div className="row">
             <div>
-              <label>Building number</label>
+              <label><Bi en="Building number" ar="رقم المبنى" /></label>
               <input name="buildingNumber" value={form.address.buildingNumber} onChange={onAddressField} required />
             </div>
             <div>
-              <label>Street name</label>
+              <label><Bi en="Street name" ar="اسم الشارع" /></label>
               <input name="streetName" value={form.address.streetName} onChange={onAddressField} required />
             </div>
           </div>
           <div className="row">
             <div>
-              <label>District</label>
+              <label><Bi en="District" ar="الحي" /></label>
               <input name="district" value={form.address.district} onChange={onAddressField} required />
             </div>
             <div>
-              <label>City</label>
+              <label><Bi en="City" ar="المدينة" /></label>
               <input name="city" value={form.address.city} onChange={onAddressField} required />
             </div>
           </div>
           <div className="row">
             <div>
-              <label>Postal code</label>
+              <label><Bi en="Postal code" ar="الرمز البريدي" /></label>
               <input name="postalCode" value={form.address.postalCode} onChange={onAddressField} required />
             </div>
             <div>
-              <label>Additional number</label>
+              <label><Bi en="Additional number" ar="الرقم الإضافي" /></label>
               <input name="additionalNumber" value={form.address.additionalNumber} onChange={onAddressField} required />
             </div>
           </div>
 
-          {error && <div className="error">{error}</div>}
-          {success && <div className="success">{success}</div>}
+          {error && <div className="error"><Message text={error} /></div>}
+          {success && <div className="success"><BiLines {...success} /></div>}
 
           <button type="submit" disabled={loading}>
-            {loading ? 'Saving...' : 'Save settings'}
+            {loading ? <Bi en="Saving..." ar="جارٍ الحفظ..." /> : <Bi en="Save settings" ar="حفظ الإعدادات" />}
           </button>
         </fieldset>
         </form>
       </div>
 
       <div className="card">
-        <h3>Branding &amp; invoice layout</h3>
+        <h3><Bi en="Branding & invoice layout" ar="الهوية البصرية وتخطيط الفاتورة" /></h3>
         <p style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 0, marginBottom: 4 }}>
-          Preview only — logo and layout preference aren't saved yet.
+          <BiLines
+            en="Preview only — logo and layout preference aren't saved yet."
+            ar="للمعاينة فقط — حفظ الشعار والتخطيط المفضل غير متاح بعد."
+          />
         </p>
         <fieldset disabled={readOnly} style={{ border: 'none', margin: 0, padding: 0 }}>
           <div className="row">
             <div>
-              <label>Company logo</label>
+              <label><Bi en="Company logo" ar="شعار الشركة" /></label>
               <input type="file" accept="image/*" onChange={onLogoChange} />
               {logoPreview && (
                 <img
                   src={logoPreview}
-                  alt="Logo preview"
+                  alt="Logo preview / معاينة الشعار"
                   style={{ marginTop: 10, maxHeight: 60, borderRadius: 8, border: '0.8px solid var(--border)' }}
                 />
               )}
             </div>
             <div>
-              <label>Invoice layout preference</label>
+              <label><Bi en="Invoice layout preference" ar="التخطيط المفضل للفاتورة" /></label>
               <select value={layout} onChange={(e) => setLayout(e.target.value)}>
-                {LAYOUT_OPTIONS.map((l) => (
-                  <option key={l} value={l}>
-                    {l}
+                {Object.entries(LAYOUT_OPTIONS).map(([en, ar]) => (
+                  <option key={en} value={en}>
+                    {`${en} / ${ar}`}
                   </option>
                 ))}
               </select>
