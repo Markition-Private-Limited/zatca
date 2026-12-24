@@ -1,3 +1,4 @@
+import { useText } from '../context/LanguageContext.jsx';
 import { useEffect, useState } from 'react';
 import { api } from '../api/client.js';
 import { Bi, BiLines, Message, PageTitle, ROLE_LABELS } from '../components/Bilingual.jsx';
@@ -5,6 +6,7 @@ import { Bi, BiLines, Message, PageTitle, ROLE_LABELS } from '../components/Bili
 const ROLES = ['accountant', 'cashier', 'viewer'];
 
 export default function Team() {
+  const t = useText();
   const [users, setUsers] = useState([]);
   const [invites, setInvites] = useState([]);
   const [form, setForm] = useState({ email: '', role: 'cashier' });
@@ -36,7 +38,7 @@ export default function Team() {
   };
 
   const onRemove = async (userId) => {
-    if (!confirm('Remove this teammate? Their access will be cut off immediately.\nهل تريد إزالة هذا العضو من الفريق؟ ستنتهي صلاحية وصوله فورًا.')) return;
+    if (!confirm(t('Remove this teammate? Their access will be cut off immediately.', 'هل تريد إزالة هذا العضو من الفريق؟ ستنتهي صلاحية وصوله فورًا.'))) return;
     await api.removeTeammate(userId);
     load();
   };
@@ -69,7 +71,7 @@ export default function Team() {
               <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
                 {ROLES.map((r) => (
                   <option key={r} value={r}>
-                    {`${ROLE_LABELS[r].en} / ${ROLE_LABELS[r].ar}`}
+                    {t(ROLE_LABELS[r].en, ROLE_LABELS[r].ar)}
                   </option>
                 ))}
               </select>

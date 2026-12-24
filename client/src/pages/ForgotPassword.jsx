@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client.js';
-import { Ar, Bi, BiLines, Message } from '../components/Bilingual.jsx';
+import { Ar, Bi, BiLines, Message, Title } from '../components/Bilingual.jsx';
 
 export default function ForgotPassword() {
   const [email, setEmail] = useState('');
@@ -32,8 +32,7 @@ export default function ForgotPassword() {
           </div>
         </div>
 
-        <h1>Reset your password</h1>
-        <p className="page-title-ar"><Ar>إعادة تعيين كلمة المرور</Ar></p>
+        <Title en="Reset your password" ar="إعادة تعيين كلمة المرور" className="" />
         <p className="auth-subtitle">
           <BiLines en="We'll email you a link to reset it." ar="سنرسل إلى بريدك الإلكتروني رابطًا لإعادة تعيينها." />
         </p>

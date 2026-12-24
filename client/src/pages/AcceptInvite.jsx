@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
-import { Ar, Bi, BiLines, Message } from '../components/Bilingual.jsx';
+import { Ar, Bi, BiLines, Message, Title } from '../components/Bilingual.jsx';
 
 export default function AcceptInvite() {
   const [params] = useSearchParams();
@@ -34,8 +34,7 @@ export default function AcceptInvite() {
     return (
       <div className="auth-shell">
         <div className="auth-card">
-          <h1>Invalid invite</h1>
-          <p className="page-title-ar"><Ar>دعوة غير صالحة</Ar></p>
+          <Title en="Invalid invite" ar="دعوة غير صالحة" className="" />
           <p className="auth-subtitle">
             <BiLines en="This invite link is missing required information." ar="رابط الدعوة هذا تنقصه معلومات مطلوبة." />
           </p>
@@ -55,8 +54,7 @@ export default function AcceptInvite() {
           </div>
         </div>
 
-        <h1>Join your team</h1>
-        <p className="page-title-ar"><Ar>الانضمام إلى فريقك</Ar></p>
+        <Title en="Join your team" ar="الانضمام إلى فريقك" className="" />
         <p className="auth-subtitle">
           <BiLines en={`Accepting invite for ${email}`} ar={<>قبول الدعوة الموجهة إلى <bdi>{email}</bdi></>} />
         </p>

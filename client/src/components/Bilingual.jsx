@@ -1,4 +1,5 @@
-// Everything on screen is in English and Arabic. These are the shared words and the ways to show both.
+// Everything on screen is in English, Arabic or both. These are the shared words and the ways to show them.
+import { useLang } from '../context/LanguageContext.jsx';
 import { messageAr } from '../messages.js';
 
 export const VAT_AR = { 'Standard 15%': 'أساسية 15%', 'Zero-rated 0%': 'صفرية 0%', Exempt: 'معفاة' };
@@ -43,26 +44,56 @@ export const ID_TYPES = [
   { value: 'OTH', en: 'Other ID', ar: 'هوية أخرى' },
 ];
 
-export const Ar = ({ children }) => (
+// Each of these follows the chosen language: English, Arabic or both.
+const Arabic = ({ children }) => (
   <span lang="ar" dir="rtl" className="ar">
     {children}
   </span>
 );
 
+// the Arabic of a pair: nothing when only English is wanted
+export const Ar = ({ children }) => {
+  const { lang } = useLang();
+  if (lang === 'en') return null;
+  if (lang === 'ar') return <span lang="ar">{children}</span>;
+  return <Arabic>{children}</Arabic>;
+};
+
+// English written next to an <Ar>: hidden when only Arabic is wanted
+export const En = ({ children }) => (useLang().lang === 'ar' ? null : children);
+
 // "English / العربية" on one line: labels, buttons, table headings
-export const Bi = ({ en, ar }) => (
-  <span>
-    {en} <span aria-hidden="true">/</span> <Ar>{ar}</Ar>
-  </span>
-);
+export const Bi = ({ en, ar }) => {
+  const { lang } = useLang();
+  if (lang !== 'both') return <span>{lang === 'ar' ? ar || en : en}</span>;
+  return (
+    <span>
+      {en} <span aria-hidden="true">/</span> <Arabic>{ar}</Arabic>
+    </span>
+  );
+};
 
 // English with the Arabic on the line below: sentences, hints, menu items
-export const BiLines = ({ en, ar }) => (
-  <span className="bi-lines">
-    {en}
-    <Ar>{ar}</Ar>
-  </span>
-);
+export const BiLines = ({ en, ar }) => {
+  const { lang } = useLang();
+  return (
+    <span className="bi-lines">
+      {lang === 'ar' ? ar || en : en}
+      {lang === 'both' && <Arabic>{ar}</Arabic>}
+    </span>
+  );
+};
+
+// A name typed in both languages, with the Arabic small under the English when both are wanted
+export const Name = ({ en, ar, className }) => {
+  const { lang } = useLang();
+  return (
+    <>
+      <span className={className}>{lang === 'ar' ? ar || en : en}</span>
+      {lang === 'both' && ar && <span className="sub"><Arabic>{ar}</Arabic></span>}
+    </>
+  );
+};
 
 // A message that is only known in English when it arrives, such as a server error
 export const Message = ({ text }) => {
@@ -70,14 +101,24 @@ export const Message = ({ text }) => {
   return ar ? <BiLines en={text} ar={ar} /> : text;
 };
 
+// A title with the Arabic on the line below it
+export const Title = ({ en, ar, className = 'page-title', arClass = 'page-title-ar' }) => {
+  const { lang } = useLang();
+  return (
+    <>
+      <h1 className={className}>{lang === 'ar' ? ar : en}</h1>
+      {lang === 'both' && <p className={arClass}><Arabic>{ar}</Arabic></p>}
+    </>
+  );
+};
+
 // The heading of a page
 export const PageTitle = ({ eyebrow, en, ar, sub, subAr }) => (
   <div>
     {eyebrow && <div className="eyebrow"><Bi {...eyebrow} /></div>}
-    <h1 className="page-title">{en}</h1>
-    <p className="page-title-ar"><Ar>{ar}</Ar></p>
+    <Title en={en} ar={ar} />
     <div className="page-sub">
-      <p>{sub}</p>
+      <En><p>{sub}</p></En>
       <p><Ar>{subAr}</Ar></p>
     </div>
   </div>

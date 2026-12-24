@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import StatusBadge from './StatusBadge.jsx';
-import { Ar, Bi, STATUS_LABELS, TYPE_LABELS } from './Bilingual.jsx';
+import { Ar, Bi, STATUS_LABELS, TYPE_LABELS, Name } from './Bilingual.jsx';
 import { issueDate } from '../invoicing.js';
 import { IconMore } from './icons.jsx';
 
@@ -19,7 +19,7 @@ export default function InvoiceTable({ invoices, emptyText }) {
     setMenu({
       inv,
       style: {
-        right: document.documentElement.clientWidth - r.right,
+        ...(document.documentElement.dir === 'rtl' ? { left: r.left } : { right: document.documentElement.clientWidth - r.right }),
         ...(fitsBelow ? { top: r.bottom + 4 } : { bottom: window.innerHeight - r.top + 4 }),
       },
     });
@@ -65,8 +65,7 @@ export default function InvoiceTable({ invoices, emptyText }) {
                 </Link>
               </td>
               <td>
-                {inv.customer.name}
-                {inv.customer.nameAr && <span className="sub"><Ar>{inv.customer.nameAr}</Ar></span>}
+                <Name en={inv.customer.name} ar={inv.customer.nameAr} />
               </td>
               <td className="col-type muted">
                 {shortType(inv.type)}

@@ -1,11 +1,13 @@
+import { useText } from '../context/LanguageContext.jsx';
 import { useMemo, useState } from 'react';
 import { useDemoData } from '../context/DemoDataContext.jsx';
 import { dayOf, salesTotals } from '../invoicing.js';
 import StatusBadge from '../components/StatusBadge.jsx';
 import { useToast } from '../components/Toast.jsx';
-import { Ar, Bi, BiLines, PageTitle, TYPE_LABELS } from '../components/Bilingual.jsx';
+import { Ar, Bi, BiLines, PageTitle, TYPE_LABELS, Name } from '../components/Bilingual.jsx';
 
 export default function Reports() {
+  const t = useText();
   const { invoices } = useDemoData();
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -38,8 +40,8 @@ export default function Reports() {
       />
 
       <div className="toolbar">
-        <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} title="From date / من تاريخ" />
-        <input type="date" value={to} onChange={(e) => setTo(e.target.value)} title="To date / إلى تاريخ" />
+        <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} title={t('From date', 'من تاريخ')} />
+        <input type="date" value={to} onChange={(e) => setTo(e.target.value)} title={t('To date', 'إلى تاريخ')} />
         <div className="spacer" />
         <button className="secondary" onClick={onExport}>
           <Bi en="Export VAT summary" ar="تصدير ملخص الضريبة" />
@@ -82,8 +84,7 @@ export default function Reports() {
               <tr key={inv.id}>
                 <td>{inv.number}</td>
                 <td>
-                  {inv.customer.name}
-                  {inv.customer.nameAr && <span className="sub"><Ar>{inv.customer.nameAr}</Ar></span>}
+                  <Name en={inv.customer.name} ar={inv.customer.nameAr} />
                 </td>
                 <td><Bi en={inv.type} ar={TYPE_LABELS[inv.type].ar} /></td>
                 <td>{new Date(inv.issueDate).toLocaleDateString()}</td>

@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { Bi } from './Bilingual.jsx';
+import { useLang } from '../context/LanguageContext.jsx';
 
 const WIDTH = 760;
 const HEIGHT = 276;
@@ -66,10 +67,12 @@ export default function SalesVatChart({ months, sales, vat }) {
     setHoverIdx(Math.min(Math.max(idx, 0), months.length - 1));
   };
 
+  const { lang } = useLang();
   const hoverX = hoverIdx !== null && (xFor(hoverIdx) / WIDTH) * 100;
 
+  // time runs left to right in either language
   return (
-    <div>
+    <div dir="ltr">
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 18px', marginBottom: 4 }}>
         <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--text-muted)' }}>
           <span style={{ width: 8, height: 8, borderRadius: '50%', background: SALES_COLOR, display: 'inline-block' }} />
@@ -114,8 +117,8 @@ export default function SalesVatChart({ months, sales, vat }) {
         {/* x labels */}
         {months.map(({ en, ar }, i) => (
           <text key={en} x={xFor(i)} y={HEIGHT - 22} textAnchor="middle" fontSize="11" fill="var(--text-faint)">
-            {en}
-            <tspan x={xFor(i)} dy="16" className="ar">{ar}</tspan>
+            {lang === 'ar' ? ar : en}
+            {lang === 'both' && <tspan x={xFor(i)} dy="16" className="ar">{ar}</tspan>}
           </text>
         ))}
 

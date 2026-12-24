@@ -1,3 +1,4 @@
+import { useText } from '../context/LanguageContext.jsx';
 import { useEffect, useState } from 'react';
 import { api } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -17,6 +18,7 @@ const emptyAddress = {
 };
 
 export default function CompanySetup() {
+  const t = useText();
   const { user } = useAuth();
   const readOnly = isViewer(user.role);
 
@@ -200,7 +202,7 @@ export default function CompanySetup() {
               {logoPreview && (
                 <img
                   src={logoPreview}
-                  alt="Logo preview / معاينة الشعار"
+                  alt={t('Logo preview', 'معاينة الشعار')}
                   style={{ marginTop: 10, maxHeight: 60, borderRadius: 8, border: '0.8px solid var(--border)' }}
                 />
               )}
@@ -210,7 +212,7 @@ export default function CompanySetup() {
               <select value={layout} onChange={(e) => setLayout(e.target.value)}>
                 {Object.entries(LAYOUT_OPTIONS).map(([en, ar]) => (
                   <option key={en} value={en}>
-                    {`${en} / ${ar}`}
+                    {t(en, ar)}
                   </option>
                 ))}
               </select>

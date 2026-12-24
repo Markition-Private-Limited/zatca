@@ -48,7 +48,7 @@ export const IconMore = (p) => (
 );
 
 export const IconArrowRight = (p) => (
-  <svg {...base} {...p}>
+  <svg {...base} {...p} data-flip="">
     <path d="M4 12h15m-6-6 6 6-6 6" />
   </svg>
 );
@@ -188,7 +188,7 @@ export const IconMenu = (p) => (
 );
 
 export const IconArrowLeft = (p) => (
-  <svg {...base} {...p}>
+  <svg {...base} {...p} data-flip="">
     <path d="M20 12H5m6-6-6 6 6 6" />
   </svg>
 );

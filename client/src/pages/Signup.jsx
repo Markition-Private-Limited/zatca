@@ -3,7 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { messageAr } from '../messages.js';
-import { Ar, Bi, BiLines, Message } from '../components/Bilingual.jsx';
+import { Ar, Bi, BiLines, Message, Title } from '../components/Bilingual.jsx';
 
 export default function Signup() {
   const [form, setForm] = useState({ email: '', mobile: '', password: '' });
@@ -43,8 +43,7 @@ export default function Signup() {
           </div>
         </div>
 
-        <h1>Create your account</h1>
-        <p className="page-title-ar"><Ar>إنشاء حسابك</Ar></p>
+        <Title en="Create your account" ar="إنشاء حسابك" className="" />
         <p className="auth-subtitle">
           <BiLines
             en="Start your free trial — no card required."

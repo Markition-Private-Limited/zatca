@@ -14,7 +14,7 @@
 .stat-card { container-type: inline-size; }
 @container (max-width: 218px) {
   .stat-label span[aria-hidden] { display: none; }
-  .stat-label span[aria-hidden] + .ar { display: block; line-height: 18px; text-align: left; }
+  .stat-label span[aria-hidden] + .ar { display: block; line-height: 18px; text-align: start; }
 }
 
 /* above the two lines of the axis, and no wider than the chart */
@@ -34,7 +34,7 @@
 @media (max-width: 1279px) {
   .dashboard :is(.dash-actions button, th, .recent-all) span[aria-hidden] { display: none; }
   .dashboard :is(.dash-actions button, th, .recent-all) span[aria-hidden] + .ar { display: block; font-size: 12px; line-height: 15px; }
-  .recent-all { text-align: left; }
+  .recent-all { text-align: start; }
   .recent-card :is(th, td) { padding-inline: 8px; }
 }
 /* next to the sidebar a small window has less room than a tablet */

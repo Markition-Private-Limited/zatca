@@ -1,9 +1,12 @@
+import { useText } from '../context/LanguageContext.jsx';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigationType } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { NAV_SECTIONS } from '../access.js';
+import { useLang } from '../context/LanguageContext.jsx';
 import { cascadeIn, moveHighlight } from '../pageMotion.js';
 import { Bi, BiLines, ROLE_LABELS } from './Bilingual.jsx';
+import LanguagePicker from './LanguagePicker.jsx';
 import {
   IconDashboard,
   IconInvoices,
@@ -37,8 +40,10 @@ function initials(name) {
 }
 
 export default function AppShell({ children, en, ar }) {
+  const t = useText();
   const { user, logout } = useAuth();
   const location = useLocation();
+  const { lang } = useLang();
   const [menuOpen, setMenuOpen] = useState(false); // slide-out menu on small screens
 
   useEffect(() => {
@@ -79,6 +84,7 @@ export default function AppShell({ children, en, ar }) {
     observer.observe(navRef.current);
     return () => observer.disconnect();
   }, []);
+  useLayoutEffect(() => moveHighlight(navRef.current, false), [lang]);
 
   return (
     <div className="app-shell">
@@ -100,7 +106,7 @@ export default function AppShell({ children, en, ar }) {
           <div className="workspace-avatar">{initials(user.company?.legalNameEn || user.email)}</div>
           <div style={{ minWidth: 0 }}>
             <div className="workspace-name" title={[user.company?.legalNameEn, user.company?.legalNameAr].filter(Boolean).join(' / ')}>
-              {user.company?.legalNameEn || <Bi en="Company" ar="الشركة" />}
+              {(lang === 'ar' && user.company?.legalNameAr) || user.company?.legalNameEn || <Bi en="Company" ar="الشركة" />}
             </div>
             <div className="workspace-sub">
               {user.company?.isTrialActive ? <Bi en="Trial workspace" ar="تجريبية" /> : <Bi en="Workspace" ar="مساحة العمل" />}
@@ -154,7 +160,7 @@ export default function AppShell({ children, en, ar }) {
               <div className="user-name">{user.email.split('@')[0]}</div>
               <div className="user-role"><Bi {...ROLE_LABELS[user.role]} /></div>
             </div>
-            <span className="link" onClick={logout} title="Sign out / تسجيل الخروج" style={{ fontSize: 16 }}>
+            <span className="link" onClick={logout} title={t('Sign out', 'تسجيل الخروج')} style={{ fontSize: 16 }}>
               ⏻
             </span>
           </div>
@@ -178,6 +184,7 @@ export default function AppShell({ children, en, ar }) {
             <strong><Bi en={en} ar={ar} /></strong>
           </span>
           <div className="topbar-spacer" />
+          <LanguagePicker />
           {user.role === 'viewer' && <span className="badge"><Bi en="Read-only" ar="للقراءة فقط" /></span>}
           <span className="badge">
             {user.company?.isTrialActive ? <Bi en="Trial active" ar="الفترة التجريبية سارية" /> : <Bi en="Trial ended" ar="انتهت الفترة التجريبية" />}

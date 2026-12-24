@@ -1,10 +1,13 @@
+import { useLang, useText } from '../context/LanguageContext.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { Bi, BiLines, PageTitle } from '../components/Bilingual.jsx';
 
 export default function ZatcaSettings() {
+  const t = useText();
   const { user } = useAuth();
   const toast = useToast();
+  const { lang } = useLang();
   const canManage = user.role === 'owner';
 
   return (
@@ -76,7 +79,7 @@ export default function ZatcaSettings() {
               </p>
               <button
                 disabled={!canManage}
-                title={!canManage ? 'Only the workspace owner can set up Phase 2. / إعداد المرحلة الثانية متاح لمالك مساحة العمل فقط' : ''}
+                title={!canManage ? t('Only the workspace owner can set up Phase 2.', 'إعداد المرحلة الثانية متاح لمالك مساحة العمل فقط') : ''}
                 onClick={() =>
                   toast({
                     info: true,
@@ -86,7 +89,7 @@ export default function ZatcaSettings() {
                 }
                 style={{ marginTop: 12 }}
               >
-                <Bi en="Set up Phase 2" ar="إعداد المرحلة الثانية" /> →
+                <Bi en="Set up Phase 2" ar="إعداد المرحلة الثانية" /> {lang === 'ar' ? '←' : '→'}
               </button>
             </div>
           </div>

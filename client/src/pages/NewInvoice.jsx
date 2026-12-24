@@ -1,3 +1,4 @@
+import { useText } from '../context/LanguageContext.jsx';
 import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -6,7 +7,7 @@ import { isViewer } from '../access.js';
 import { addressOf, lineTotals, money, round } from '../invoicing.js';
 import Dropdown from '../components/Dropdown.jsx';
 import { useToast } from '../components/Toast.jsx';
-import { Ar, Bi, BiLines, Message } from '../components/Bilingual.jsx';
+import { Ar, Bi, BiLines, Message, En, Title } from '../components/Bilingual.jsx';
 import { IconPlus, IconTrash, IconPerson, IconItems } from '../components/icons.jsx';
 
 const [STANDARD, SIMPLIFIED] = INVOICE_TYPES;
@@ -22,6 +23,7 @@ const today = () => new Date().toLocaleDateString('en-CA'); // yyyy-mm-dd, local
 const choice = ({ id, name, nameAr }) => ({ value: id, label: <BiLines en={name} ar={nameAr} /> });
 
 export default function NewInvoice() {
+  const t = useText();
   const { user } = useAuth();
   const { customers, items, addInvoice, vatRate } = useDemoData();
   const navigate = useNavigate();
@@ -89,16 +91,15 @@ export default function NewInvoice() {
   return (
     <div className="content wide-content">
       <div className="inv-title">
-        <h1 className="page-title">New invoice</h1>
-        <p className="inv-title-ar"><Ar>فاتورة جديدة</Ar></p>
-        <p>Fill in the details and issue the invoice.</p>
+        <Title en="New invoice" ar="فاتورة جديدة" arClass="inv-title-ar" />
+        <En><p>Fill in the details and issue the invoice.</p></En>
         <p><Ar>أدخل التفاصيل ثم أصدر الفاتورة.</Ar></p>
       </div>
 
       <form className="inv-layout" onSubmit={(e) => e.preventDefault()}>
         <div className="inv-main">
           <section className="card inv-card inv-details">
-            <h2>Invoice details<Ar>تفاصيل الفاتورة</Ar></h2>
+            <h2><En>Invoice details</En><Ar>تفاصيل الفاتورة</Ar></h2>
             <div className="inv-top">
               <fieldset className="inv-types">
                 <legend><Bi en="Invoice type" ar="نوع الفاتورة" /></legend>
@@ -140,9 +141,9 @@ export default function NewInvoice() {
 
           <section className="card inv-card inv-items">
             <div className="inv-items-head">
-              <h2>Items<Ar>الأصناف</Ar></h2>
+              <h2><En>Items</En><Ar>الأصناف</Ar></h2>
               <p>
-                Prices exclude VAT. VAT comes from each item.
+                <En>Prices exclude VAT. VAT comes from each item.</En>
                 <Ar>الأسعار غير شاملة الضريبة. تُحدَّد الضريبة من كل صنف.</Ar>
               </p>
             </div>
@@ -201,14 +202,14 @@ export default function NewInvoice() {
           </section>
 
           <section className="card inv-card">
-            <h2>Notes and terms<Ar>الملاحظات والشروط</Ar></h2>
+            <h2><En>Notes and terms</En><Ar>الملاحظات والشروط</Ar></h2>
             <label className="inv-field">
               <Bi en="Notes" ar="ملاحظات" />
-              <textarea rows={3} dir="auto" maxLength={1000} placeholder="Printed on the invoice / تُطبع على الفاتورة" value={notes} onChange={(e) => setNotes(e.target.value)} />
+              <textarea rows={3} dir="auto" maxLength={1000} placeholder={t('Printed on the invoice', 'تُطبع على الفاتورة')} value={notes} onChange={(e) => setNotes(e.target.value)} />
             </label>
             <label className="inv-field">
               <Bi en="Terms and conditions" ar="الشروط والأحكام" />
-              <textarea rows={3} dir="auto" maxLength={1000} placeholder="Printed on the invoice / تُطبع على الفاتورة" value={terms} onChange={(e) => setTerms(e.target.value)} />
+              <textarea rows={3} dir="auto" maxLength={1000} placeholder={t('Printed on the invoice', 'تُطبع على الفاتورة')} value={terms} onChange={(e) => setTerms(e.target.value)} />
             </label>
           </section>
 
@@ -234,7 +235,7 @@ export default function NewInvoice() {
             <div className="grand"><dt><Bi en="Total incl. VAT" ar="الإجمالي شامل الضريبة" /></dt><dd>{money(net + vat)}</dd></div>
           </dl>
           <p>
-            {lines.length} {lines.length === 1 ? 'line' : 'lines'} · demo calculation, not a ZATCA-authoritative amount
+            <En>{lines.length} {lines.length === 1 ? 'line' : 'lines'} · demo calculation, not a ZATCA-authoritative amount</En>
             <Ar>عدد الأسطر: {lines.length} · حساب تجريبي، وليس مبلغًا معتمدًا من هيئة الزكاة والضريبة والجمارك</Ar>
           </p>
         </aside>

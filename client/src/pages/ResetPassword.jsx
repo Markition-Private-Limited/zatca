@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { api } from '../api/client.js';
-import { Ar, Bi, BiLines, Message } from '../components/Bilingual.jsx';
+import { Ar, Bi, BiLines, Message, Title } from '../components/Bilingual.jsx';
 
 export default function ResetPassword() {
   const [params] = useSearchParams();
@@ -40,8 +40,7 @@ export default function ResetPassword() {
               <div className="brand-sub"><Bi en="E-Invoicing" ar="الفوترة الإلكترونية" /></div>
             </div>
           </div>
-          <h1>Invalid link</h1>
-          <p className="page-title-ar"><Ar>رابط غير صالح</Ar></p>
+          <Title en="Invalid link" ar="رابط غير صالح" className="" />
           <p className="auth-subtitle">
             <BiLines
               en="This password reset link is missing required information."
@@ -67,8 +66,7 @@ export default function ResetPassword() {
           </div>
         </div>
 
-        <h1>Set a new password</h1>
-        <p className="page-title-ar"><Ar>تعيين كلمة مرور جديدة</Ar></p>
+        <Title en="Set a new password" ar="تعيين كلمة مرور جديدة" className="" />
         <p className="auth-subtitle">
           <BiLines en="Choose a strong password for your account." ar="اختر كلمة مرور قوية لحسابك." />
         </p>

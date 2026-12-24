@@ -1,21 +1,23 @@
+import { useText } from '../context/LanguageContext.jsx';
 import { useState } from 'react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useDemoData } from '../context/DemoDataContext.jsx';
 import { isViewer } from '../access.js';
 import ItemModal from '../components/ItemModal.jsx';
-import { Ar, Bi, BiLines, PageTitle, VAT_AR, CATEGORY_AR } from '../components/Bilingual.jsx';
+import { Ar, Bi, BiLines, PageTitle, VAT_AR, CATEGORY_AR, En, Name } from '../components/Bilingual.jsx';
 import { IconPlus, IconSearch, IconPencil, IconTrash, IconRestore } from '../components/icons.jsx';
 
 const money = (n) => `SAR ${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 const Th = ({ en, ar, className }) => (
   <th className={className}>
-    <span>{en}</span>
+    <En><span>{en}</span></En>
     <Ar>{ar}</Ar>
   </th>
 );
 
 export default function Items() {
+  const t = useText();
   const { user } = useAuth();
   const { items, addItem, updateItem, vatRate } = useDemoData();
   const [editing, setEditing] = useState(null); // 'new' or the item being edited
@@ -23,7 +25,7 @@ export default function Items() {
   const [showDeleted, setShowDeleted] = useState(false);
   const readOnly = isViewer(user.role);
   // a phone has no room for the long one
-  const searchHint = window.innerWidth > 560 ? 'Search name, code or category / الاسم أو الرمز أو الفئة' : 'Name or code / الاسم أو الرمز';
+  const searchHint = window.innerWidth > 560 ? t('Search name, code or category', 'الاسم أو الرمز أو الفئة') : t('Name or code', 'الاسم أو الرمز');
 
   const active = items.filter((i) => !i.deleted);
   const query = search.trim().toLowerCase();
@@ -88,14 +90,12 @@ export default function Items() {
               {shown.map((i) => (
                 <tr key={i.id} className={i.deleted ? 'deleted' : ''}>
                   <td>
-                    <span className="item-name">{i.name}</span>
-                    {i.nameAr && <span className="sub"><Ar>{i.nameAr}</Ar></span>}
+                    <Name className="item-name" en={i.name} ar={i.nameAr} />
                     {i.description && <span className="sub" dir="auto">{i.description}</span>}
                   </td>
                   <td className="muted">{i.code}</td>
                   <td className="muted">
-                    {i.category}
-                    <span className="sub"><Ar>{CATEGORY_AR[i.category]}</Ar></span>
+                    <Name en={i.category} ar={CATEGORY_AR[i.category]} />
                   </td>
                   <td className="num">{money(i.price)}</td>
                   <td>
@@ -106,15 +106,15 @@ export default function Items() {
                     {!readOnly && (
                       <div className="item-actions">
                         {i.deleted ? (
-                          <button type="button" title="Restore item / استعادة الصنف" aria-label={`Restore ${i.name}`} onClick={() => updateItem(i.id, { deleted: false })}>
+                          <button type="button" title={t('Restore item', 'استعادة الصنف')} aria-label={`Restore ${i.name}`} onClick={() => updateItem(i.id, { deleted: false })}>
                             <IconRestore />
                           </button>
                         ) : (
                           <>
-                            <button type="button" title="Edit item / تعديل الصنف" aria-label={`Edit ${i.name}`} onClick={() => setEditing(i)}>
+                            <button type="button" title={t('Edit item', 'تعديل الصنف')} aria-label={`Edit ${i.name}`} onClick={() => setEditing(i)}>
                               <IconPencil />
                             </button>
-                            <button type="button" className="danger" title="Delete item / حذف الصنف" aria-label={`Delete ${i.name}`} onClick={() => updateItem(i.id, { deleted: true })}>
+                            <button type="button" className="danger" title={t('Delete item', 'حذف الصنف')} aria-label={`Delete ${i.name}`} onClick={() => updateItem(i.id, { deleted: true })}>
                               <IconTrash />
                             </button>
                           </>

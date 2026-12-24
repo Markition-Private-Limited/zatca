@@ -3,6 +3,8 @@ import { AuthProvider, useAuth, PREVIEW_USER } from './context/AuthContext.jsx';
 import { DemoDataProvider } from './context/DemoDataContext.jsx';
 import AppShell from './components/AppShell.jsx';
 import { ToastProvider } from './components/Toast.jsx';
+import LanguagePicker from './components/LanguagePicker.jsx';
+import { LanguageProvider } from './context/LanguageContext.jsx';
 import { canAccessRoute } from './access.js';
 
 import Signup from './pages/Signup.jsx';
@@ -40,7 +42,14 @@ function RequireAuth({ children, en, ar }) {
 }
 
 // In demo mode the sign-in pages go straight to the dashboard.
-const signedOut = (page) => (PREVIEW_USER ? <Navigate to="/" replace /> : page);
+const signedOut = (page) => (PREVIEW_USER ? (
+  <Navigate to="/" replace />
+) : (
+  <>
+    <div className="auth-lang"><LanguagePicker /></div>
+    {page}
+  </>
+));
 
 function AppRoutes() {
   return (
@@ -138,6 +147,7 @@ function AppRoutes() {
 
 export default function App() {
   return (
+    <LanguageProvider>
     <AuthProvider>
       <DemoDataProvider>
         <ToastProvider>
@@ -147,5 +157,6 @@ export default function App() {
         </ToastProvider>
       </DemoDataProvider>
     </AuthProvider>
+    </LanguageProvider>
   );
 }

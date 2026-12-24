@@ -17,12 +17,12 @@
   .catalog td:nth-child(4)::after { content: 'غير شامل الضريبة'; }
   .catalog td:nth-child(6)::after { content: 'شامل الضريبة'; }
   .doc-lines td[data-label]::after { content: attr(data-label-ar); }
-  :is(.catalog td:nth-child(4), .catalog td:nth-child(6), .doc-lines td[data-label])::after { display: block; font: 400 12px/17px 'Noto Sans Arabic', sans-serif; text-align: left; color: var(--text-muted); }
+  :is(.catalog td:nth-child(4), .catalog td:nth-child(6), .doc-lines td[data-label])::after { display: block; font: 400 12px/17px 'Noto Sans Arabic', sans-serif; text-align: start; color: var(--text-muted); }
   .catalog td:nth-child(4) { justify-self: end; }
   .customers td:nth-child(3)::before { content: 'VAT / الرقم الضريبي '; font-family: Inter, 'Noto Sans Arabic', sans-serif; line-height: 17px; unicode-bidi: isolate; }
 
   /* English above Arabic, where one line would be too long */
   :is(.inv-cell-label, .item-form-actions, .type-cards small) span[aria-hidden] { display: none; }
   :is(.inv-cell-label, .item-form-actions, .type-cards small) .ar { display: block; line-height: 1.4; }
-  :is(.inv-cell-label, .type-cards small) .ar { text-align: left; }
+  :is(.inv-cell-label, .type-cards small) .ar { text-align: start; }
 }

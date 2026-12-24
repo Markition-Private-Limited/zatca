@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
-import { Ar, Bi, BiLines, Message } from '../components/Bilingual.jsx';
+import { Ar, Bi, BiLines, Message, Title } from '../components/Bilingual.jsx';
 
 export default function Login() {
   const [form, setForm] = useState({ email: '', password: '' });
@@ -39,8 +39,7 @@ export default function Login() {
           </div>
         </div>
 
-        <h1>Sign in</h1>
-        <p className="page-title-ar"><Ar>تسجيل الدخول</Ar></p>
+        <Title en="Sign in" ar="تسجيل الدخول" className="" />
         <p className="auth-subtitle">
           <BiLines en="Welcome back. Sign in to your workspace." ar="مرحبًا بعودتك. سجّل الدخول إلى مساحة عملك." />
         </p>

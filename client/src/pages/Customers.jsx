@@ -1,3 +1,4 @@
+import { useText } from '../context/LanguageContext.jsx';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -6,7 +7,7 @@ import { isViewer } from '../access.js';
 import CustomerModal from '../components/CustomerModal.jsx';
 import InfoList, { customerRows } from '../components/InfoList.jsx';
 import Modal from '../components/Modal.jsx';
-import { Ar, Bi, BiLines, CUSTOMER_TYPES, PageTitle } from '../components/Bilingual.jsx';
+import { Ar, Bi, BiLines, CUSTOMER_TYPES, PageTitle, Name } from '../components/Bilingual.jsx';
 import { IconPlus, IconSearch, IconEye, IconPencil, IconTrash, IconRestore, IconInvoices } from '../components/icons.jsx';
 
 const TYPE_FILTERS = [['', { en: 'All', ar: 'الكل' }], ...Object.entries(CUSTOMER_TYPES)];
@@ -15,6 +16,7 @@ const TYPE_FILTERS = [['', { en: 'All', ar: 'الكل' }], ...Object.entries(CUS
 const squash = (text) => text.toLowerCase().replace(/\s/g, '');
 
 export default function Customers() {
+  const t = useText();
   const { user } = useAuth();
   const { customers, addCustomer, updateCustomer } = useDemoData();
   const navigate = useNavigate();
@@ -25,7 +27,7 @@ export default function Customers() {
   const [showDeleted, setShowDeleted] = useState(false);
   const readOnly = isViewer(user.role);
   // a phone has no room for the long one
-  const searchHint = window.innerWidth > 560 ? 'Search name, VAT number, phone, city / بحث' : 'Name or phone / الاسم أو الهاتف';
+  const searchHint = window.innerWidth > 560 ? t('Search name, VAT number, phone, city', 'بحث') : t('Name or phone', 'الاسم أو الهاتف');
 
   const active = customers.filter((c) => !c.deleted);
   const shown = (showDeleted ? customers : active).filter(
@@ -99,34 +101,33 @@ export default function Customers() {
               {shown.map((c) => (
                 <tr key={c.id} className={c.deleted ? 'deleted' : ''}>
                   <td>
-                    <span className="item-name">{c.name}</span>
-                    {c.nameAr && <span className="sub"><Ar>{c.nameAr}</Ar></span>}
+                    <Name className="item-name" en={c.name} ar={c.nameAr} />
                   </td>
                   <td>
                     <span className={`vat-pill ${c.type.toLowerCase()}`}><Bi {...CUSTOMER_TYPES[c.type]} /></span>
                   </td>
                   <td className="mono">{c.vatNumber || '—'}</td>
                   <td>
-                    {c.phone || c.email || '—'}
+                    {c.phone ? <bdi dir="ltr">{c.phone}</bdi> : c.email || '—'}
                     {c.phone && c.email && <span className="sub">{c.email}</span>}
                   </td>
                   <td>{c.city || '—'}</td>
                   <td>
                     <div className="item-actions">
-                      <button type="button" title="View customer / عرض العميل" aria-label={`View ${c.name}`} onClick={() => setViewing(c)}>
+                      <button type="button" title={t('View customer', 'عرض العميل')} aria-label={`View ${c.name}`} onClick={() => setViewing(c)}>
                         <IconEye />
                       </button>
                       {!readOnly &&
                         (c.deleted ? (
-                          <button type="button" title="Restore customer / استعادة العميل" aria-label={`Restore ${c.name}`} onClick={() => updateCustomer(c.id, { deleted: false })}>
+                          <button type="button" title={t('Restore customer', 'استعادة العميل')} aria-label={`Restore ${c.name}`} onClick={() => updateCustomer(c.id, { deleted: false })}>
                             <IconRestore />
                           </button>
                         ) : (
                           <>
-                            <button type="button" title="Edit customer / تعديل العميل" aria-label={`Edit ${c.name}`} onClick={() => setEditing(c)}>
+                            <button type="button" title={t('Edit customer', 'تعديل العميل')} aria-label={`Edit ${c.name}`} onClick={() => setEditing(c)}>
                               <IconPencil />
                             </button>
-                            <button type="button" className="danger" title="Delete customer / حذف العميل" aria-label={`Delete ${c.name}`} onClick={() => updateCustomer(c.id, { deleted: true })}>
+                            <button type="button" className="danger" title={t('Delete customer', 'حذف العميل')} aria-label={`Delete ${c.name}`} onClick={() => updateCustomer(c.id, { deleted: true })}>
                               <IconTrash />
                             </button>
                           </>
@@ -147,12 +148,12 @@ export default function Customers() {
       </p>
 
       {viewing && (
-        <Modal title={viewing.name} subtitle={viewing.nameAr && <Ar>{viewing.nameAr}</Ar>} onClose={() => setViewing(null)}>
+        <Modal title={viewing.name} titleAr={viewing.nameAr} onClose={() => setViewing(null)}>
           <InfoList
             rows={[
               ['Type', 'النوع', <Bi {...CUSTOMER_TYPES[viewing.type]} />],
               ...customerRows(viewing).slice(1), // the name is already the title
-              ['Phone', 'الهاتف', viewing.phone],
+              ['Phone', 'الهاتف', viewing.phone && <bdi dir="ltr">{viewing.phone}</bdi>],
               ['Email', 'البريد الإلكتروني', viewing.email],
             ]}
           />

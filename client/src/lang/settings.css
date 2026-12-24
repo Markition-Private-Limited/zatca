@@ -2,7 +2,7 @@
 
 /* ---------- Reports and settings pages ---------- */
 
-:is(.reports, .settings) { container-type: inline-size; text-align: left; }
+:is(.reports, .settings) { container-type: inline-size; text-align: start; }
 /* the Arabic font's own line height is twice the English one and would stretch every label, heading and row */
 :is(.reports, .settings) :is([aria-hidden] + .ar, .sub .ar) { line-height: 1; }
 :is(.reports, .settings) :is(.page-sub, .bi-lines) .ar { line-height: 1.5; }
@@ -25,4 +25,4 @@
 @media (max-width: 640px) { .reports table { min-width: 700px; } }
 
 /* the Phase 2 message is longer than a phone's line */
-.toast.info .ar { display: inline-block; white-space: normal; text-align: left; }
+.toast.info .ar { display: inline-block; white-space: normal; text-align: start; }

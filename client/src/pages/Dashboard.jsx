@@ -1,3 +1,4 @@
+import { useText } from '../context/LanguageContext.jsx';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -37,7 +38,7 @@ function StatCard({ icon, iconBg, iconColor, trend, en, ar, value, unit, prior }
         </span>
         {trend && (
           <span className="stat-trend">
-            <IconTrend /> {trend}
+            <IconTrend /> <bdi dir="ltr">{trend}</bdi>
           </span>
         )}
       </div>
@@ -57,6 +58,7 @@ function StatCard({ icon, iconBg, iconColor, trend, en, ar, value, unit, prior }
 }
 
 export default function Dashboard() {
+  const t = useText();
   const { user } = useAuth();
   const { invoices, customers } = useDemoData();
   const [period, setPeriod] = useState(PERIODS[0].value);
@@ -91,7 +93,7 @@ export default function Dashboard() {
               type="button"
               className="new-invoice"
               disabled={!user.company.isProfileComplete}
-              title={!user.company.isProfileComplete ? 'Complete your company profile first. / أكمل ملف الشركة أولًا.' : ''}
+              title={!user.company.isProfileComplete ? t('Complete your company profile first.', 'أكمل ملف الشركة أولًا.') : ''}
               onClick={() => navigate('/invoices/new')}
             >
               <IconPlus /> <Bi en="New invoice" ar="فاتورة جديدة" />

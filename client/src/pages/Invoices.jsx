@@ -1,3 +1,4 @@
+import { useText } from '../context/LanguageContext.jsx';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -7,7 +8,7 @@ import { dayOf, isThisMonth, issueDate, money, salesTotals } from '../invoicing.
 import Dropdown from '../components/Dropdown.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import { useToast } from '../components/Toast.jsx';
-import { Ar, Bi, BiLines, PageTitle, STATUS_LABELS, TYPE_LABELS } from '../components/Bilingual.jsx';
+import { Ar, Bi, BiLines, PageTitle, STATUS_LABELS, TYPE_LABELS, En, Name } from '../components/Bilingual.jsx';
 import { IconPlus, IconSearch, IconDownload, IconReceipt, IconDocument, IconCalendar, IconEye } from '../components/icons.jsx';
 
 const choices = (all, values, labels) => [
@@ -20,7 +21,7 @@ const TYPE_CHOICES = choices({ en: 'All types', ar: 'جميع الأنواع' },
 const MonthCard = ({ en, ar, icon, children, hint }) => (
   <section className="card month-card">
     <div>
-      <h2>{en}<Ar>{ar}</Ar></h2>
+      <h2><En>{en}</En><Ar>{ar}</Ar></h2>
       <p className="month-value">{children}</p>
       {hint && <p className="month-hint">{hint}</p>}
     </div>
@@ -35,6 +36,7 @@ const Amount = ({ value }) => {
 };
 
 export default function Invoices() {
+  const t = useText();
   const { user } = useAuth();
   const { invoices, customers } = useDemoData();
   const [params] = useSearchParams();
@@ -86,7 +88,7 @@ export default function Invoices() {
             type="button"
             className="new-invoice"
             disabled={readOnly || !companyComplete}
-            title={!companyComplete ? 'Complete your company profile before creating invoices. / أكمل ملف الشركة قبل إنشاء الفواتير' : ''}
+            title={!companyComplete ? t('Complete your company profile before creating invoices.', 'أكمل ملف الشركة قبل إنشاء الفواتير') : ''}
             onClick={() => navigate('/invoices/new')}
           >
             <IconPlus /> <Bi en="New invoice" ar="فاتورة جديدة" />
@@ -139,7 +141,7 @@ export default function Invoices() {
               <input
                 type="search"
                 aria-label="Search by number or customer"
-                placeholder="Number or customer / الرقم أو العميل"
+                placeholder={t('Number or customer', 'الرقم أو العميل')}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
@@ -205,15 +207,14 @@ export default function Invoices() {
                   </td>
                   <td className="muted"><Bi {...TYPE_LABELS[inv.type]} /></td>
                   <td>
-                    <span className="item-name">{inv.customer.name}</span>
-                    {inv.customer.nameAr && <span className="sub"><Ar>{inv.customer.nameAr}</Ar></span>}
+                    <Name className="item-name" en={inv.customer.name} ar={inv.customer.nameAr} />
                   </td>
                   <td className="muted">{issueDate(inv)}</td>
                   <td className="num strong">{money(inv.amount)}</td>
                   <td><StatusBadge status={inv.status} /></td>
                   <td>
                     <div className="item-actions">
-                      <Link to={`/invoices/${inv.id}`} title="View invoice / عرض الفاتورة" aria-label={`View ${inv.number}`}>
+                      <Link to={`/invoices/${inv.id}`} title={t('View invoice', 'عرض الفاتورة')} aria-label={`View ${inv.number}`}>
                         <IconEye />
                       </Link>
                     </div>

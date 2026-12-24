@@ -1,3 +1,4 @@
+import { useText } from '../context/LanguageContext.jsx';
 import { useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -8,10 +9,11 @@ import InfoList, { customerRows } from '../components/InfoList.jsx';
 import Modal from '../components/Modal.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import { useToast } from '../components/Toast.jsx';
-import { Ar, Bi, BiLines, STATUS_LABELS, TYPE_LABELS } from '../components/Bilingual.jsx';
+import { Ar, Bi, BiLines, STATUS_LABELS, TYPE_LABELS, Name } from '../components/Bilingual.jsx';
 import { IconArrowLeft, IconBan, IconCheck, IconFileMinus, IconFilePlus, IconPrinter } from '../components/icons.jsx';
 
 export default function InvoiceDetails() {
+  const t = useText();
   const { id } = useParams();
   const { user } = useAuth();
   const { invoices, updateInvoice } = useDemoData();
@@ -44,7 +46,7 @@ export default function InvoiceDetails() {
     <div className="content wide-content">
       <div className="dash-header items-header">
         <div className="doc-title">
-          <Link to="/invoices" className="doc-back" title="Back to invoices / العودة إلى الفواتير" aria-label="Back to invoices">
+          <Link to="/invoices" className="doc-back" title={t('Back to invoices', 'العودة إلى الفواتير')} aria-label="Back to invoices">
             <IconArrowLeft />
           </Link>
           <div>
@@ -130,8 +132,7 @@ export default function InvoiceDetails() {
                 <tr key={index}>
                   <td className="muted">{index + 1}</td>
                   <td>
-                    <span className="item-name">{line.description}</span>
-                    {line.descriptionAr && <span className="sub"><Ar>{line.descriptionAr}</Ar></span>}
+                    <Name className="item-name" en={line.description} ar={line.descriptionAr} />
                   </td>
                   <td className="num" data-label="Qty" data-label-ar="الكمية">{line.qty}</td>
                   <td className="num" data-label="Unit price" data-label-ar="سعر الوحدة">{money(line.unitPrice)}</td>
@@ -170,7 +171,7 @@ export default function InvoiceDetails() {
       </p>
 
       {voiding && (
-        <Modal title={`Void ${inv.number}?`} subtitle={<Ar>إلغاء {inv.number}؟</Ar>} onClose={() => setVoiding(false)}>
+        <Modal title={`Void ${inv.number}?`} titleAr={`إلغاء ${inv.number}؟`} onClose={() => setVoiding(false)}>
           <div className="void-text">
             <p>It will no longer count in your totals. You can still find it with “Show void”. This can't be undone.</p>
             <p><Ar>لن يُحتسب في الإجماليات بعد الآن، ويمكنك العثور عليه عبر «عرض الملغاة». لا يمكن التراجع عن ذلك.</Ar></p>
