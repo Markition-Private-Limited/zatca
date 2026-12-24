@@ -36,7 +36,7 @@ function RequireAuth({ children, breadcrumb }) {
   return <AppShell breadcrumb={breadcrumb}>{children}</AppShell>;
 }
 
-// In local preview mode the sign-in pages go straight to the dashboard.
+// In demo mode the sign-in pages go straight to the dashboard.
 const signedOut = (page) => (PREVIEW_USER ? <Navigate to="/" replace /> : page);
 
 function AppRoutes() {

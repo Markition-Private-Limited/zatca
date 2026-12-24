@@ -1,3 +1,5 @@
+import { DEMO, demoApi } from '../demo.js';
+
 const BASE = '/api';
 
 async function request(path, options = {}) {
@@ -36,4 +38,6 @@ export const api = {
 
   listInvoices: () => request('/invoices'),
   createInvoice: (body) => request('/invoices', { method: 'POST', body }),
+
+  ...(DEMO ? demoApi : {}),
 };
