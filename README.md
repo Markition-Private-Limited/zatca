@@ -28,6 +28,25 @@ It asks you to sign in or create an account. There is nothing else to start: no 
 
 After you change client code, run `npm start` again to rebuild.
 
+## Development mode (testing without signing in)
+
+```powershell
+npm run dev
+```
+
+One command, same URL (**http://localhost:5000**). It starts the app with its own local database (data in `.dev-data`,
+port 27018, separate from the database in `MONGO_URI`; it only needs the `mongod` program installed, not a running
+MongoDB), opens straight on the Dashboard already signed in as the owner of a clearly marked **TEST COMPANY**
+(complete seller details, three customers, four items), and adds a **DEV** bar in the top bar:
+
+- **Owner / Accountant / Cashier / Viewer**: one click to switch role; every role's limits apply as normal.
+- **Reset test data**: puts the test company back to its starting state (invoices, numbering, customers, items).
+  It touches nothing outside the test company.
+
+These tools exist only when started with `npm run dev`, only outside `NODE_ENV=production`, and only for requests from
+this computer. With `npm start` (or on a deployed server) the sign-in page is back and the dev endpoints answer 403.
+Nothing else is relaxed: roles, numbering, locking and every invoice rule work exactly as in normal mode.
+
 ## Settings (`server/.env`)
 
 | Setting | Required | What it is |

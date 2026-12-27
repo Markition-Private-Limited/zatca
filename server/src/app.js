@@ -15,6 +15,7 @@ import vatRoutes from './routes/vatRoutes.js';
 import reportRoutes from './routes/reportRoutes.js';
 import { publicPdf } from './controllers/invoiceController.js';
 import { wrap } from './utils/http.js';
+import { devRoutes } from './dev/devMode.js';
 
 export function createApp() {
   const app = express();
@@ -28,6 +29,8 @@ export function createApp() {
 
   app.get('/api/health', (_req, res) => res.json({ ok: true }));
 
+  // development tools: they answer only in local development mode (see dev/devMode.js), and say "off" otherwise
+  app.use('/api/dev', devRoutes());
   app.use('/api/auth', authRoutes);
   app.use('/api/company', companyRoutes);
   app.use('/api/team', teamRoutes);

@@ -5,6 +5,7 @@
     "install": "npm install --prefix server && npm install --prefix client",
     "build": "npm run build --prefix client",
     "start": "npm run build --prefix client && npm start --prefix server",
+    "dev": "node server/src/dev.js",
     "test": "npm test --prefix server"
   }
 }
