@@ -2,21 +2,11 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "zatca-client",
+      "name": "zatca",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "client", "run", "dev"],
-      "port": 5173
-    },
-    {
-      "name": "zatca-client-real",
-      "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "client", "run", "dev:real"],
-      "port": 5174
-    },
-    {
-      "name": "zatca-server",
-      "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "server", "run", "dev"],
+      "runtimeArgs": [
+        "start"
+      ],
       "port": 5000
     }
   ]

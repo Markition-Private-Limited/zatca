@@ -1,9 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { api } from '../api/client.js';
 import { useAuth } from './AuthContext.jsx';
-import { setStandardRate } from '../invoicing.js';
-import { DEMO } from '../demo.js';
-import { DEMO_VAT } from '../demoVat.js';
 
 const VatContext = createContext(null);
 
@@ -12,14 +9,12 @@ const VatContext = createContext(null);
 export function VatProvider({ children }) {
   const { user } = useAuth();
   const signedIn = Boolean(user);
-  // the demo site has no server to wait for
-  const [state, setState] = useState(DEMO ? { status: 'ready', vat: DEMO_VAT, error: null } : { status: 'loading', vat: null, error: null });
+  const [state, setState] = useState({ status: 'loading', vat: null, error: null });
 
   const load = useCallback(async () => {
     setState((s) => ({ ...s, status: 'loading', error: null }));
     try {
       const vat = await api.getVat();
-      setStandardRate(vat.standardRate);
       setState({ status: 'ready', vat, error: null });
     } catch (error) {
       setState({ status: 'error', vat: null, error });
@@ -27,7 +22,7 @@ export function VatProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    if (signedIn && !DEMO) load();
+    if (signedIn) load();
   }, [signedIn, load]);
 
   return <VatContext.Provider value={{ ...state, reload: load }}>{children}</VatContext.Provider>;

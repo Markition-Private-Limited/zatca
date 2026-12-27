@@ -1,12 +1,10 @@
 import { useLang, useText } from '../context/LanguageContext.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
-import { useToast } from '../components/Toast.jsx';
 import { Bi, BiLines, PageTitle } from '../components/Bilingual.jsx';
 
 export default function ZatcaSettings() {
   const t = useText();
   const { user } = useAuth();
-  const toast = useToast();
   const { lang } = useLang();
   const canManage = user.role === 'owner';
 
@@ -77,19 +75,8 @@ export default function ZatcaSettings() {
                   ar="قم بإعداد المرحلة الثانية (الربط والتكامل) لربط مساحة العمل بهيئة الزكاة والضريبة والجمارك من أجل الاعتماد والإبلاغ."
                 />
               </p>
-              <button
-                disabled={!canManage}
-                title={!canManage ? t('Only the workspace owner can set up Phase 2.', 'إعداد المرحلة الثانية متاح لمالك مساحة العمل فقط') : ''}
-                onClick={() =>
-                  toast({
-                    info: true,
-                    en: 'Demo only: Phase 2 onboarding is not implemented yet.',
-                    ar: 'للعرض التجريبي فقط: إعداد المرحلة الثانية غير متاح بعد.',
-                  })
-                }
-                style={{ marginTop: 12 }}
-              >
-                <Bi en="Set up Phase 2" ar="إعداد المرحلة الثانية" /> {lang === 'ar' ? '←' : '→'}
+              <button type="button" disabled style={{ marginTop: 12 }}>
+                <Bi en="Set up Phase 2" ar="إعداد المرحلة الثانية" /> <span className="badge"><Bi en="Coming soon" ar="قريبًا" /></span>
               </button>
             </div>
           </div>

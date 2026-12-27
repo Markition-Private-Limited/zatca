@@ -1,18 +1,13 @@
 import { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { api } from '../api/client.js';
-import { DEMO, DEMO_USER } from '../demo.js';
 
 const AuthContext = createContext(null);
 
-// Demo mode (see demo.js). The server still checks every API request, so nothing there is opened up.
-export const PREVIEW_USER = DEMO ? DEMO_USER : null;
-
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(PREVIEW_USER);
-  const [loading, setLoading] = useState(!PREVIEW_USER);
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async () => {
-    if (PREVIEW_USER) return;
     try {
       const { user } = await api.me();
       setUser(user);
@@ -28,7 +23,6 @@ export function AuthProvider({ children }) {
   }, [refresh]);
 
   const logout = async () => {
-    if (PREVIEW_USER) return; // nothing to sign out of in preview mode
     await api.logout();
     setUser(null);
   };

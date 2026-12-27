@@ -1,4 +1,9 @@
-import 'dotenv/config';
+import dotenv from 'dotenv';
+import { fileURLToPath } from 'node:url';
+
+// settings come from server/.env, wherever the app is started from (values already set in the environment win)
+dotenv.config({ path: fileURLToPath(new URL('../.env', import.meta.url)) });
+
 import { createApp } from './app.js';
 import { connectDB } from './config/db.js';
 import { ensurePlatformDefaults } from './utils/platformSettings.js';

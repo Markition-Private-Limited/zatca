@@ -1,4 +1,3 @@
-import { DEMO, demoApi } from '../demo.js';
 
 const BASE = '/api';
 
@@ -103,5 +102,4 @@ export const api = {
   uploadLogo,
   deleteLogo: () => request('/company/logo', { method: 'DELETE' }),
 
-  ...(DEMO ? demoApi : {}),
 };

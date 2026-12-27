@@ -2,7 +2,6 @@
 import { useState } from 'react';
 import Modal from './Modal.jsx';
 import { Bi, BiLines, Message } from './Bilingual.jsx';
-import { DEMO } from '../demo.js';
 import { IconTrash } from './icons.jsx';
 
 // "Loading customers…"
@@ -78,15 +77,3 @@ export function ConfirmDelete({ title, titleAr, name, onConfirm, onClose }) {
   );
 }
 
-// Said at the top of the pages that still show sample data in a real account.
-export function DemoBanner({ en, ar }) {
-  return (
-    <div className="demo-banner" role="note">
-      <strong><Bi en="Demo data" ar="بيانات تجريبية" /></strong>
-      <BiLines en={en} ar={ar} />
-    </div>
-  );
-}
-
-// the same notice, but only in a real account: on the demo site everything is sample data already
-export const SampleDataNotice = (props) => (DEMO ? null : <DemoBanner {...props} />);

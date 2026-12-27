@@ -1,4 +1,7 @@
 import express from 'express';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 
@@ -16,11 +19,10 @@ import { wrap } from './utils/http.js';
 export function createApp() {
   const app = express();
 
-  // CLIENT_URL may list several origins, separated by commas. In local development the real client runs on 5174
-  // next to the demo on 5173, so both are accepted when CLIENT_URL points at localhost:5173.
+  // The app is one site: the server also serves the screens, so the browser talks to the same address and needs no CORS.
+  // CLIENT_URL is only for another address that is allowed to call the API (comma separated); normally it is left empty.
   const origins = String(process.env.CLIENT_URL || '').split(',').map((o) => o.trim()).filter(Boolean);
-  if (origins.includes('http://localhost:5173')) origins.push('http://localhost:5174');
-  app.use(cors({ origin: origins, credentials: true }));
+  if (origins.length) app.use(cors({ origin: origins, credentials: true }));
   app.use(express.json());
   app.use(cookieParser());
 
@@ -36,6 +38,15 @@ export function createApp() {
   app.use('/api/reports', reportRoutes);
   // the one route without sign-in: a share link shows its own document and nothing else
   app.get('/api/public/invoices/:token/pdf', wrap(publicPdf));
+
+  app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found.' }));
+
+  // the built screens (client/dist): every other address opens the app, which shows the right screen itself
+  const screens = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../client/dist');
+  if (fs.existsSync(path.join(screens, 'index.html'))) {
+    app.use(express.static(screens, { index: false, maxAge: '1h' }));
+    app.get('*', (_req, res) => res.sendFile(path.join(screens, 'index.html')));
+  }
 
   app.use((err, _req, res, _next) => {
     // a handler that threw HttpError, or a body that was too large / malformed, gets its own answer

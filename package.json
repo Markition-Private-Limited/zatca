@@ -1,0 +1,10 @@
+{
+  "name": "zatca-invoicing",
+  "private": true,
+  "scripts": {
+    "install": "npm install --prefix server && npm install --prefix client",
+    "build": "npm run build --prefix client",
+    "start": "npm run build --prefix client && npm start --prefix server",
+    "test": "npm test --prefix server"
+  }
+}

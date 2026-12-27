@@ -1,7 +1,7 @@
 /* temporary: merged into index.css when the translation is done */
 
 /* the Arabic font's own line height is twice the English one and would push everything below down */
-:is(.readonly-banner, .prototype-note, .error) .ar { line-height: 1.5; }
+:is(.readonly-banner, .error) .ar { line-height: 1.5; }
 .doc-title .page-title { line-height: 1.2; }
 .inv-field > small { line-height: 15px; }
 .inv-cell-label { line-height: 15px; }
