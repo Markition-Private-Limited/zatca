@@ -1,4 +1,4 @@
-// Development mode: auto sign-in, role switching and reset work only when DEV_MODE is on, outside production, for local
+// Development mode: auto sign-in (always as the owner) and reset work only when DEV_MODE is on, outside production, for local
 // requests; everywhere else they are refused. Needs MongoDB: set TEST_MONGO_URI (database name must contain "test").
 // This file uses its own database (the name plus "_dev").
 import { describe, it, before, after } from 'node:test';
@@ -25,8 +25,8 @@ describe('Development mode', { skip }, () => {
     const cookieOut = (res.headers.getSetCookie?.() || []).map((c) => c.split(';')[0]).join('; ');
     return { status: res.status, body: out, cookie: cookieOut };
   }
-  const devLogin = async (role) => {
-    const r = await call('POST', '/api/dev/login', { body: { role } });
+  const devLogin = async () => {
+    const r = await call('POST', '/api/dev/login', { body: {} });
     assert.equal(r.status, 200, JSON.stringify(r.body));
     return r;
   };
@@ -95,16 +95,16 @@ describe('Development mode', { skip }, () => {
 
   it('several sign-ins arriving together on a fresh database all succeed and make one test company', async () => {
     dev(true);
-    const results = await Promise.all(Array.from({ length: 6 }, (_, i) => call('POST', '/api/dev/login', { body: { role: ['owner', 'cashier'][i % 2] } })));
+    const results = await Promise.all(Array.from({ length: 6 }, (_, i) => call('POST', '/api/dev/login', { body: {} })));
     assert.deepEqual(results.map((r) => r.status), [200, 200, 200, 200, 200, 200]);
     assert.equal(await M.Company.countDocuments({ isTestCompany: true }), 1);
-    assert.equal(await M.User.countDocuments({ email: /@dev\.test$/ }), 4);
+    assert.equal(await M.User.countDocuments({ email: /@dev\.test$/ }), 1);
   });
 
-  it('signs in as each role with a complete, clearly marked test company, customers and items', async () => {
+  it('signs in as the owner of a complete, clearly marked test company, customers and items', async () => {
     dev(true);
     assert.equal((await call('GET', '/api/dev/status')).body.enabled, true);
-    const owner = await devLogin('owner');
+    const owner = await devLogin();
     const me = await call('GET', '/api/auth/me', { cookie: owner.cookie });
     assert.equal(me.body.user.role, 'owner');
     assert.equal(me.body.user.company.isTestCompany, true);
@@ -113,17 +113,16 @@ describe('Development mode', { skip }, () => {
     assert.match(me.body.user.company.vatNumber, /^3\d{13}3$/);
     assert.equal(await M.Customer.countDocuments({ companyId: me.body.user.companyId }), 3);
     assert.equal(await M.Item.countDocuments({ companyId: me.body.user.companyId }), 4);
-    for (const role of ['accountant', 'cashier', 'viewer']) {
-      const r = await devLogin(role);
-      assert.equal((await call('GET', '/api/auth/me', { cookie: r.cookie })).body.user.role, role);
-    }
-    assert.equal((await call('POST', '/api/dev/login', { body: { role: 'admin' } })).status, 400);
+    // asking for another role still gives the owner: development mode never signs in as anyone else
+    const other = await call('POST', '/api/dev/login', { body: { role: 'viewer' } });
+    assert.equal(other.body.user.role, 'owner');
+    assert.equal(await M.User.countDocuments({ companyId: me.body.user.companyId }), 1);
     assert.equal(await M.Company.countDocuments({ isTestCompany: true }), 1, 'signing in again does not make another test company');
   });
 
   it('keeps every rule: issue a simplified invoice at once and get its PDF; role limits still hold', async () => {
     dev(true);
-    const owner = await devLogin('owner');
+    const owner = await devLogin();
     const items = (await call('GET', '/api/items/pick', { cookie: owner.cookie })).body.items;
     const made = await call('POST', '/api/invoices', { cookie: owner.cookie, body: { invoiceType: 'simplified', issue: true, lines: [{ itemId: items[0].id, quantity: 2, unitPrice: items[0].unitPrice, discount: 0 }] } });
     assert.equal(made.status, 201, JSON.stringify(made.body));
@@ -133,10 +132,16 @@ describe('Development mode', { skip }, () => {
     assert.equal(pdf.body.subarray(0, 5).toString(), '%PDF-');
     // edit of an issued invoice is still refused
     assert.equal((await call('PUT', `/api/invoices/${made.body.invoice.id}`, { cookie: owner.cookie, body: { invoiceType: 'simplified', lines: [] } })).status, 409);
-    const cashier = await devLogin('cashier');
+    // the role limits are the normal ones: check them with ordinary users of the test company
+    const { signAuthToken } = await import('./utils/tokens.js');
+    const mint = async (role) => {
+      const u = await M.User.create({ email: `${role}@limits.test`, mobile: '0500000005', passwordHash: await M.User.hashPassword('password123'), companyId: items[0].companyId || (await M.Company.findOne({ isTestCompany: true }))._id, role, status: 'active' });
+      return { cookie: `token=${signAuthToken(u)}` };
+    };
+    const cashier = await mint('cashier');
     assert.equal((await call('GET', '/api/reports/register', { cookie: cashier.cookie })).status, 403);
     assert.equal((await call('GET', '/api/invoices/export', { cookie: cashier.cookie })).status, 403);
-    const viewer = await devLogin('viewer');
+    const viewer = await mint('viewer');
     assert.equal((await call('POST', '/api/invoices', { cookie: viewer.cookie, body: { invoiceType: 'simplified', lines: [] } })).status, 403);
     assert.equal((await call('GET', '/api/invoices', { cookie: viewer.cookie })).status, 200);
   });
@@ -150,7 +155,7 @@ describe('Development mode', { skip }, () => {
     await M.Customer.create({ companyId: realUser.companyId, type: 'individual', nameEn: 'Real Customer' });
     await M.Item.create({ companyId: realUser.companyId, code: 'REAL-1', unitPrice: 5, vatCategory: 'standard' });
 
-    const owner = await devLogin('owner');
+    const owner = await devLogin();
     await call('POST', '/api/customers', { cookie: owner.cookie, body: { type: 'individual', nameEn: 'Extra' } });
     const testCompanyId = (await call('GET', '/api/auth/me', { cookie: owner.cookie })).body.user.companyId;
     assert.ok((await M.Invoice.countDocuments({ companyId: testCompanyId })) > 0);

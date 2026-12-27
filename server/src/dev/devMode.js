@@ -13,7 +13,6 @@ import { Item } from '../models/Item.js';
 import { Invoice } from '../models/Invoice.js';
 import { AuditLog } from '../models/AuditLog.js';
 import { Invite } from '../models/Invite.js';
-import { ALL_ROLES } from '../constants/roles.js';
 import { signAuthToken } from '../utils/tokens.js';
 import { COOKIE_OPTIONS, userPublicShape } from '../controllers/authController.js';
 import { wrap } from '../utils/http.js';
@@ -85,7 +84,7 @@ async function createWorkspaceIfMissing() {
     await company.save();
   }
   const users = {};
-  for (const role of ALL_ROLES) {
+  for (const role of ['owner']) { // only the owner: development mode never signs in as another role
     let user = await User.findOne({ email: DEV_EMAIL(role) });
     if (!user) {
       const passwordHash = await User.hashPassword(crypto.randomBytes(24).toString('hex'));
@@ -94,7 +93,7 @@ async function createWorkspaceIfMissing() {
         email: DEV_EMAIL(role), mobile: '0500000000', passwordHash, companyId: company._id, role, status: 'active',
       });
     }
-    users[role] = user;
+    users.owner = user;
   }
   if ((await Customer.countDocuments({ companyId: company._id })) === 0) await Customer.insertMany(CUSTOMERS.map((c) => ({ ...c, companyId: company._id })));
   if ((await Item.countDocuments({ companyId: company._id })) === 0) await Item.insertMany(ITEMS.map((i) => ({ ...i, companyId: company._id })));
@@ -113,7 +112,7 @@ async function resetWorkspace() {
     await Item.deleteMany({ companyId });
     await AuditLog.deleteMany({ companyId });
     await Invite.deleteMany({ companyId });
-    await User.deleteMany({ companyId, email: { $nin: ALL_ROLES.map(DEV_EMAIL) } });
+    await User.deleteMany({ companyId, email: { $nin: [DEV_EMAIL('owner')] } });
     await Company.updateOne({ _id: companyId, isTestCompany: true }, { $set: { ...COMPANY, trialStartedAt: new Date(), trialEndsAt: trialEnd() }, $unset: { logo: '', logoUpdatedAt: '' } });
     await User.updateMany({ companyId }, { $set: { status: 'active', failedLoginAttempts: 0, lockUntil: null } });
   }
@@ -124,16 +123,14 @@ export function devRoutes() {
   const router = Router();
 
   // always answers, so the screens can ask; it says "no" everywhere except local development
-  router.get('/status', (req, res) => res.json({ enabled: devEnabled(req), roles: devEnabled(req) ? ALL_ROLES : [] }));
+  router.get('/status', (req, res) => res.json({ enabled: devEnabled(req) }));
 
   router.use((req, res, next) => (devEnabled(req) ? next() : res.status(403).json({ error: 'Development mode is off.' })));
 
   router.post('/login', wrap(async (req, res) => {
-    const role = req.body?.role || 'owner';
-    if (!ALL_ROLES.includes(role)) return res.status(400).json({ error: 'Unknown role.' });
     const { company, users } = await ensureDevWorkspace();
-    res.cookie('token', signAuthToken(users[role]), COOKIE_OPTIONS);
-    return res.json({ user: userPublicShape(users[role], company) });
+    res.cookie('token', signAuthToken(users.owner), COOKIE_OPTIONS);
+    return res.json({ user: userPublicShape(users.owner, company) });
   }));
 
   router.post('/reset', wrap(async (req, res) => {

@@ -58,7 +58,7 @@ export const api = {
 
   // development mode only: the server answers "off" (and refuses the rest) everywhere else
   devStatus: () => request('/dev/status'),
-  devLogin: (role) => request('/dev/login', { method: 'POST', body: { role } }),
+  devLogin: () => request('/dev/login', { method: 'POST', body: {} }),
   devReset: () => request('/dev/reset', { method: 'POST', body: {} }),
   forgotPassword: (body) => request('/auth/forgot-password', { method: 'POST', body }),
   resetPassword: (body) => request('/auth/reset-password', { method: 'POST', body }),

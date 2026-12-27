@@ -3,8 +3,7 @@ import { api } from '../api/client.js';
 
 const AuthContext = createContext(null);
 
-// development mode (npm run dev) only: which role to sign in as, and whether someone signed out on purpose
-export const DEV_ROLE_KEY = 'devRole';
+// development mode (npm run dev) only: whether someone signed out on purpose
 export const DEV_SIGNED_OUT_KEY = 'devSignedOut';
 
 export function AuthProvider({ children }) {
@@ -24,10 +23,10 @@ export function AuthProvider({ children }) {
       const status = await api.devStatus();
       setDev(Boolean(status.enabled));
       if (status.enabled) {
-        // signed out: sign in as the last role used, unless the person signed out on purpose
+        // signed out: sign in as the test owner, unless the person signed out on purpose
         const signedIn = await api.me().then(() => true, () => false);
         if (!signedIn && !sessionStorage.getItem(DEV_SIGNED_OUT_KEY)) {
-          const { user } = await api.devLogin(localStorage.getItem(DEV_ROLE_KEY) || 'owner');
+          const { user } = await api.devLogin();
           setUser(user);
         }
       }

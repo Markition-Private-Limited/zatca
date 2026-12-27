@@ -37,9 +37,8 @@ npm run dev
 One command, same URL (**http://localhost:5000**). It starts the app with its own local database (data in `.dev-data`,
 port 27018, separate from the database in `MONGO_URI`; it only needs the `mongod` program installed, not a running
 MongoDB), opens straight on the Dashboard already signed in as the owner of a clearly marked **TEST COMPANY**
-(complete seller details, three customers, four items), and adds a **DEV** bar in the top bar:
+(complete seller details, three customers, four items), and adds a **DEV** tag with a reset button in the top bar. It always signs in as the owner:
 
-- **Owner / Accountant / Cashier / Viewer**: one click to switch role; every role's limits apply as normal.
 - **Reset test data**: puts the test company back to its starting state (invoices, numbering, customers, items).
   It touches nothing outside the test company.
 
