@@ -17,12 +17,15 @@ export default function InfoList({ rows }) {
 
 // A business needs all of these on its invoices, so a missing one shows as a dash.
 // An individual only shows the ones they have.
+// (Reads a customer as an invoice keeps it, with `name`, or as it is saved, with `nameEn`.)
 export function customerRows(customer) {
   const id = customer.idType === 'CRN' || !customer.idType ? { en: 'CR No.', ar: 'رقم السجل التجاري' } : ID_TYPES.find((t) => t.value === customer.idType);
+  const business = customer.type === 'B2B' || customer.type === 'business';
+  const name = customer.name ?? (customer.nameEn || customer.nameAr);
   return [
-    ['Name', 'الاسم', <BiLines en={customer.name} ar={customer.nameAr} />],
+    ['Name', 'الاسم', <BiLines en={name} ar={customer.nameEn || customer.name ? customer.nameAr : ''} />],
     ['VAT No.', 'الرقم الضريبي', customer.vatNumber],
     [id.en, id.ar, customer.idNumber],
     ['Address', 'العنوان', addressOf(customer)],
-  ].filter(([, , value]) => value || customer.type === 'B2B');
+  ].filter(([, , value]) => value || business);
 }

@@ -1,9 +1,11 @@
 import { useText } from '../context/LanguageContext.jsx';
 import { useEffect, useState } from 'react';
-import { api } from '../api/client.js';
+import { api, files } from '../api/client.js';
+import { DEMO } from '../demo.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { isViewer } from '../access.js';
 import { Bi, BiLines, Message, PageTitle } from '../components/Bilingual.jsx';
+import { useToast } from '../components/Toast.jsx';
 
 const LAYOUT_OPTIONS = { Standard: 'قياسي', Compact: 'مضغوط', Branded: 'بهوية الشركة' };
 
@@ -34,16 +36,53 @@ export default function CompanySetup() {
   const [success, setSuccess] = useState(null);
   const [loading, setLoading] = useState(false);
 
-  // Logo + invoice layout preference are UI stubs only (not persisted to the server yet).
+  // The invoice layout preference is still a stub. The logo is real on a signed-in account: saved on the server and
+  // printed on the PDFs. (The demo site has no server, so there it only previews.)
+  const toast = useToast();
   const [logoPreview, setLogoPreview] = useState(null);
   const [layout, setLayout] = useState('Standard');
+  const [logoError, setLogoError] = useState('');
+  const [logoBusy, setLogoBusy] = useState(false);
+  const isOwner = user.role === 'owner';
 
-  const onLogoChange = (e) => {
-    const file = e.target.files?.[0];
+  const onLogoChange = async (e) => {
+    const input = e.target;
+    const file = input.files?.[0];
+    input.value = '';
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => setLogoPreview(reader.result);
-    reader.readAsDataURL(file);
+    setLogoError('');
+    if (DEMO) {
+      const reader = new FileReader();
+      reader.onload = () => setLogoPreview(reader.result);
+      reader.readAsDataURL(file);
+      return;
+    }
+    if (!['image/png', 'image/jpeg'].includes(file.type)) return setLogoError('The logo must be a PNG or JPG image.');
+    if (file.size > 2 * 1024 * 1024) return setLogoError('The logo must be smaller than 2 MB.');
+    setLogoBusy(true);
+    try {
+      const { hasLogo, logoUpdatedAt } = await api.uploadLogo(file);
+      setStatus((c) => ({ ...c, hasLogo, logoUpdatedAt }));
+      toast({ en: 'Logo saved', ar: 'تم حفظ الشعار' });
+    } catch (err) {
+      setLogoError(err.message);
+    } finally {
+      setLogoBusy(false);
+    }
+  };
+
+  const removeLogo = async () => {
+    setLogoError('');
+    setLogoBusy(true);
+    try {
+      await api.deleteLogo();
+      setStatus((c) => ({ ...c, hasLogo: false, logoUpdatedAt: null }));
+      toast({ en: 'Logo removed', ar: 'تمت إزالة الشعار' });
+    } catch (err) {
+      setLogoError(err.message);
+    } finally {
+      setLogoBusy(false);
+    }
   };
 
   useEffect(() => {
@@ -190,21 +229,32 @@ export default function CompanySetup() {
         <h3><Bi en="Branding & invoice layout" ar="الهوية البصرية وتخطيط الفاتورة" /></h3>
         <p style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 0, marginBottom: 4 }}>
           <BiLines
-            en="Preview only — logo and layout preference aren't saved yet."
-            ar="للمعاينة فقط — حفظ الشعار والتخطيط المفضل غير متاح بعد."
+            en={DEMO ? "Preview only — logo and layout preference aren't saved on this demo." : 'The logo is printed on your invoice PDFs. The layout preference is not saved yet.'}
+            ar={DEMO ? 'للمعاينة فقط — لا يُحفظ الشعار ولا التخطيط المفضل في هذا العرض التجريبي.' : 'يُطبع الشعار على ملفات PDF للفواتير. حفظ التخطيط المفضل غير متاح بعد.'}
           />
         </p>
         <fieldset disabled={readOnly} style={{ border: 'none', margin: 0, padding: 0 }}>
           <div className="row">
             <div>
               <label><Bi en="Company logo" ar="شعار الشركة" /></label>
-              <input type="file" accept="image/*" onChange={onLogoChange} />
-              {logoPreview && (
-                <img
-                  src={logoPreview}
-                  alt={t('Logo preview', 'معاينة الشعار')}
-                  style={{ marginTop: 10, maxHeight: 60, borderRadius: 8, border: '0.8px solid var(--border)' }}
-                />
+              {(DEMO || isOwner) && (
+                <input type="file" accept={DEMO ? 'image/*' : 'image/png,image/jpeg'} disabled={logoBusy} onChange={onLogoChange} />
+              )}
+              {!DEMO && <small className="logo-hint"><Bi en="PNG or JPG, under 2 MB" ar="PNG أو JPG، أقل من 2 ميجابايت" /></small>}
+              {logoError && <small className="field-error" role="alert"><Message text={logoError} /></small>}
+              {(DEMO ? logoPreview : status?.hasLogo) && (
+                <div className="logo-current">
+                  <img
+                    src={DEMO ? logoPreview : files.logo(status.logoUpdatedAt)}
+                    alt={t('Company logo', 'شعار الشركة')}
+                    style={{ marginTop: 10, maxHeight: 60, maxWidth: 200, borderRadius: 8, border: '0.8px solid var(--border)' }}
+                  />
+                  {!DEMO && isOwner && (
+                    <button type="button" className="secondary" disabled={logoBusy} onClick={removeLogo}>
+                      <Bi en="Remove logo" ar="إزالة الشعار" />
+                    </button>
+                  )}
+                </div>
               )}
             </div>
             <div>

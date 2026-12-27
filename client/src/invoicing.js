@@ -1,11 +1,20 @@
 // Figures and text shared by the invoice and customer pages.
 // Demo maths only: the real VAT engine is a later module.
+import { DEMO_VAT } from './demoVat.js';
 
 export const money = (n) => `SAR ${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export const round = (n) => Math.round(n * 100) / 100;
 
-export const vatRate = (category) => (category === 'Standard 15%' ? 0.15 : 0);
+// The standard rate is the platform's one central setting: it starts as the demo's value and is replaced by what the
+// server answers as soon as the app has loaded it (see context/VatContext.jsx). No other file repeats it.
+let standardRate = DEMO_VAT.standardRate / 100;
+export const setStandardRate = (percent) => {
+  standardRate = percent / 100;
+};
+
+// 'Standard 15%' is the name the demo data gives the standard category, whatever the rate is now
+export const vatRate = (category) => (category === 'Standard 15%' ? standardRate : 0);
 
 export function lineTotals({ qty, unitPrice, discount, vatCategory }) {
   const net = round(qty * unitPrice - discount);
@@ -44,7 +53,7 @@ export const issueDate = (inv) => (inv.status === 'Draft' ? '—' : formatDate(i
 
 // "2201 Olaya St, Al Olaya, Riyadh 12211, Saudi Arabia", without the parts that are blank
 export function addressOf(customer) {
-  const { buildingNumber, street, district, city, postalCode } = customer;
+  const { buildingNumber, street = customer.streetName, district, city, postalCode } = customer;
   const parts = [[buildingNumber, street], [district], [city, postalCode]]
     .map((part) => part.filter(Boolean).join(' '))
     .filter(Boolean);

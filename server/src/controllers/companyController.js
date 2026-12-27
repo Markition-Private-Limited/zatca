@@ -68,5 +68,42 @@ function toPublicCompany(company) {
     trialEndsAt: company.trialEndsAt,
     isTrialActive: company.isTrialActive(),
     isProfileComplete: company.isProfileComplete(),
+    hasLogo: Boolean(company.logoUpdatedAt),
+    logoUpdatedAt: company.logoUpdatedAt || null,
   };
+}
+
+// ---------- logo: PNG or JPG under 2 MB, shown on the PDFs
+const MAX_LOGO_BYTES = 2 * 1024 * 1024;
+const isPng = (b) => b.length > 8 && b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+const isJpg = (b) => b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
+
+export async function uploadLogo(req, res) {
+  const buf = req.body;
+  if (!Buffer.isBuffer(buf) || buf.length === 0) {
+    return res.status(400).json({ error: 'Choose a PNG or JPG image.' });
+  }
+  if (buf.length >= MAX_LOGO_BYTES) {
+    return res.status(413).json({ error: 'The logo must be smaller than 2 MB.' });
+  }
+  // the file's own first bytes decide what it is, not what the browser says it is
+  const contentType = isPng(buf) ? 'image/png' : isJpg(buf) ? 'image/jpeg' : null;
+  if (!contentType) return res.status(400).json({ error: 'The logo must be a PNG or JPG image.' });
+
+  const logoUpdatedAt = new Date();
+  await Company.updateOne({ _id: req.user.companyId }, { $set: { logo: { data: buf, contentType }, logoUpdatedAt } });
+  return res.json({ hasLogo: true, logoUpdatedAt });
+}
+
+export async function getLogo(req, res) {
+  const company = await Company.findById(req.user.companyId).select('+logo');
+  if (!company?.logo?.data) return res.status(404).json({ error: 'No logo.' });
+  res.setHeader('Content-Type', company.logo.contentType);
+  res.setHeader('Cache-Control', 'private, no-cache');
+  return res.send(company.logo.data);
+}
+
+export async function deleteLogo(req, res) {
+  await Company.updateOne({ _id: req.user.companyId }, { $unset: { logo: '', logoUpdatedAt: '' } });
+  return res.json({ hasLogo: false });
 }

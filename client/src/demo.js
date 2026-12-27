@@ -1,6 +1,9 @@
+import { DEMO_VAT } from './demoVat.js';
+
 // Demo mode: the site runs without the backend, signed in as a sample owner, on sample data.
-// Set this to false once the server is deployed, to require sign-in and use real data.
-export const DEMO = true;
+// It is on by default (the deployed site). `npm run dev:real` starts the client with VITE_DEMO=false (see .env.real):
+// sign-in required, real data from the server.
+export const DEMO = import.meta.env.VITE_DEMO !== 'false';
 
 let company = {
   legalNameEn: 'Al Manar Demo Trading',
@@ -32,6 +35,7 @@ export const demoApi = {
     company = { ...company, ...body };
     return { company };
   },
+  getVat: async () => DEMO_VAT,
   listTeam: async () => ({ users, pendingInvites }),
   inviteTeammate: async ({ email, role }) => {
     pendingInvites = [...pendingInvites, { _id: `demo-${Date.now()}`, email, role }];

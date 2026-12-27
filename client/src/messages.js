@@ -37,6 +37,87 @@ const MESSAGES_AR = {
     'يجب أن يتكون الرقم الضريبي من 15 رقمًا، وأن يبدأ وينتهي بالرقم 3.',
   'You cannot remove yourself.': 'لا يمكنك إزالة نفسك.',
 
+  // customers
+  'Please correct the highlighted fields.': 'يرجى تصحيح الحقول المحددة.',
+  'Customer not found.': 'لم يتم العثور على العميل.',
+  'Choose business or individual.': 'اختر منشأة أو فردًا.',
+  'Enter a name in English or Arabic.': 'أدخل اسمًا بالإنجليزية أو بالعربية.',
+  'This is too long.': 'هذا النص أطول من المسموح.',
+  'VAT number must be exactly 15 digits, starting and ending with 3.': 'يجب أن يتكون الرقم الضريبي من 15 رقمًا بالضبط، وأن يبدأ وينتهي بالرقم 3.',
+  'A business customer needs a VAT number.': 'العميل من المنشآت يحتاج إلى رقم ضريبي.',
+  'Choose a valid ID type.': 'اختر نوع هوية صحيحًا.',
+  'Enter the building number.': 'أدخل رقم المبنى.',
+  'Enter the street.': 'أدخل اسم الشارع.',
+  'Enter the district.': 'أدخل اسم الحي.',
+  'Enter the city.': 'أدخل اسم المدينة.',
+  'Enter the postal code.': 'أدخل الرمز البريدي.',
+  'Enter the additional number.': 'أدخل الرقم الإضافي.',
+  'Building number must be 4 digits.': 'يجب أن يتكون رقم المبنى من 4 أرقام.',
+  'Postal code must be 5 digits.': 'يجب أن يتكون الرمز البريدي من 5 أرقام.',
+  'Additional number must be 4 digits.': 'يجب أن يتكون الرقم الإضافي من 4 أرقام.',
+  'Enter a valid email address.': 'أدخل بريدًا إلكترونيًا صحيحًا.',
+  'This customer is already used on an invoice, so it can only be deactivated.': 'هذا العميل مستخدم في فاتورة بالفعل، لذلك يمكن إيقافه فقط ولا يمكن حذفه.',
+
+  // items
+  'Item not found.': 'لم يتم العثور على الصنف.',
+  'Choose services or goods.': 'اختر خدمات أو سلعًا.',
+  'Enter an item code.': 'أدخل رمز الصنف.',
+  'This item code is already used in your company.': 'رمز الصنف هذا مستخدم بالفعل في شركتك.',
+  'Enter a unit price of 0 or more.': 'أدخل سعر وحدة يساوي 0 أو أكثر.',
+  'Choose a VAT category.': 'اختر فئة الضريبة.',
+  'Choose the exemption reason.': 'اختر سبب الإعفاء.',
+  'Choose a reason from the list for this VAT category.': 'اختر سببًا من القائمة الخاصة بفئة الضريبة هذه.',
+  'This item is already used on an invoice, so it can only be deactivated.': 'هذا الصنف مستخدم في فاتورة بالفعل، لذلك يمكن إيقافه فقط ولا يمكن حذفه.',
+  'Could not choose a free item code. Please try again.': 'تعذر اختيار رمز صنف متاح. يرجى المحاولة مرة أخرى.',
+
+  // invoices, notes, sharing, reports, logo
+  'Choose standard or simplified.': 'اختر فاتورة قياسية أو مبسطة.',
+  'Choose a customer from the list.': 'اختر عميلًا من القائمة.',
+  'Choose a customer, or enter the buyer’s details.': 'اختر عميلًا، أو أدخل بيانات المشتري.',
+  'That customer was not found.': 'لم يتم العثور على هذا العميل.',
+  'That customer is deactivated and can’t be used on a new invoice.': 'هذا العميل غير نشط ولا يمكن استخدامه في فاتورة جديدة.',
+  'This customer’s record is incomplete for a standard tax invoice. Edit the customer first, or enter the buyer by hand.':
+    'بيانات هذا العميل غير مكتملة للفاتورة الضريبية القياسية. عدّل بيانات العميل أولًا، أو أدخل بيانات المشتري يدويًا.',
+  'Enter the buyer’s name.': 'أدخل اسم المشتري.',
+  'A standard tax invoice needs the buyer’s VAT number.': 'تحتاج الفاتورة الضريبية القياسية إلى الرقم الضريبي للمشتري.',
+  'Add at least one line.': 'أضف سطرًا واحدًا على الأقل.',
+  'That item was not found.': 'لم يتم العثور على هذا الصنف.',
+  'That item is deactivated and can’t be used on a new invoice.': 'هذا الصنف غير نشط ولا يمكن استخدامه في فاتورة جديدة.',
+  'Enter the item name.': 'أدخل اسم الصنف.',
+  'Quantity must be more than 0.': 'يجب أن تكون الكمية أكبر من 0.',
+  'Quantity can have at most 4 decimals.': 'يمكن أن تحتوي الكمية على 4 خانات عشرية كحد أقصى.',
+  'Enter a price of 0 or more.': 'أدخل سعرًا يساوي 0 أو أكثر.',
+  'Price can have at most 4 decimals.': 'يمكن أن يحتوي السعر على 4 خانات عشرية كحد أقصى.',
+  'Discount must be 0 or more.': 'يجب أن يكون الخصم 0 أو أكثر.',
+  'Discount can have at most 2 decimals.': 'يمكن أن يحتوي الخصم على خانتين عشريتين كحد أقصى.',
+  'The discount can’t be more than the line amount.': 'لا يمكن أن يتجاوز الخصم مبلغ السطر.',
+  'Choose a reason from ZATCA’s list for this category.': 'اختر سببًا من قائمة هيئة الزكاة لهذه الفئة.',
+  'Choose credit note or debit note.': 'اختر إشعارًا دائنًا أو مدينًا.',
+  'Enter the reason for this note.': 'أدخل سبب هذا الإشعار.',
+  'A credit note must be for more than 0.': 'يجب أن يكون مبلغ الإشعار الدائن أكبر من 0.',
+  'A credit or debit note can only be issued against an invoice that has been issued.': 'لا يمكن إصدار إشعار دائن أو مدين إلا على فاتورة صادرة.',
+  'An issued invoice can’t be deleted.': 'لا يمكن حذف فاتورة صادرة.',
+  'An issued invoice can’t be edited. To correct it, issue a credit or debit note.': 'لا يمكن تعديل فاتورة صادرة. لتصحيحها، أصدر إشعارًا دائنًا أو مدينًا.',
+  'Only an issued document has a PDF, a QR code and a share link.': 'المستند الصادر فقط له ملف PDF ورمز QR ورابط مشاركة.',
+  'The company’s legal name is too long to fit in the QR code. Shorten it in Company settings.': 'الاسم القانوني للشركة أطول من أن يتسع في رمز QR. اختصره في إعدادات الشركة.',
+  'This invoice is already issued, or it no longer exists.': 'هذه الفاتورة صادرة بالفعل أو لم تعد موجودة.',
+  'This invoice is already issued.': 'هذه الفاتورة صادرة بالفعل.',
+  'This invoice was issued a moment ago, so it can’t be deleted.': 'صدرت هذه الفاتورة قبل لحظات، لذلك لا يمكن حذفها.',
+  'This invoice was issued while you were editing it, so it can’t be changed.': 'صدرت هذه الفاتورة أثناء تعديلك لها، لذلك لا يمكن تغييرها.',
+  'Company profile is incomplete. VAT number, CR number, legal names and address are required before invoices can be issued.':
+    'ملف الشركة غير مكتمل. يلزم إدخال الرقم الضريبي ورقم السجل التجاري والاسمين القانونيين والعنوان قبل إصدار الفواتير.',
+  'Your free trial has ended. You can still view and download your documents, but you can’t issue new ones.':
+    'انتهت فترتك التجريبية المجانية. لا يزال بإمكانك عرض مستنداتك وتنزيلها، لكن لا يمكنك إصدار مستندات جديدة.',
+  'The end date can’t be before the start date.': 'لا يمكن أن يكون تاريخ النهاية قبل تاريخ البداية.',
+  'Choose a PNG or JPG image.': 'اختر صورة بصيغة PNG أو JPG.',
+  'The logo must be a PNG or JPG image.': 'يجب أن يكون الشعار صورة بصيغة PNG أو JPG.',
+  'The logo must be smaller than 2 MB.': 'يجب أن يكون حجم الشعار أقل من 2 ميجابايت.',
+  'That file is too large.': 'هذا الملف أكبر من المسموح.',
+  'No logo.': 'لا يوجد شعار.',
+  'Documents can’t be voided or cancelled. To correct an issued invoice, issue a credit or debit note.': 'لا يمكن إلغاء المستندات أو إبطالها. لتصحيح فاتورة صادرة، أصدر إشعارًا دائنًا أو مدينًا.',
+  'Not found.': 'غير موجود.',
+  'The request could not be read.': 'تعذرت قراءة الطلب.',
+
   // the server can't be reached
   'Request failed': 'تعذر تنفيذ الطلب.',
   'Failed to fetch': 'تعذر الاتصال بالخادم.',
@@ -52,5 +133,22 @@ const MESSAGES_AR = {
   'A discount cannot be more than its line amount.': 'لا يمكن أن يتجاوز الخصم مبلغ السطر.',
 };
 
-export const messageAr = (text) =>
-  MESSAGES_AR[text] || (text.startsWith('Address field') ? 'أكمل جميع حقول العنوان.' : undefined);
+// messages with a number or a name inside them
+const PATTERNS = [
+  [/^At most (\d+) characters\.$/, (n) => `${n} حرفًا كحد أقصى.`],
+  [/^An invoice can have at most (\d+) lines\.$/, (n) => `يمكن أن تحتوي الفاتورة على ${n} سطرًا كحد أقصى.`],
+  [
+    /^This credit note \(([\d.]+) SAR\) is more than what is left to credit on (\S+): ([\d.]+) SAR\.$/,
+    (amount, number, left) => `مبلغ هذا الإشعار الدائن (${amount} ريال) أكبر من المتبقي للإشعار على ${number}: ${left} ريال.`,
+  ],
+  [/^Address field/, () => 'أكمل جميع حقول العنوان.'],
+];
+
+export const messageAr = (text) => {
+  if (MESSAGES_AR[text]) return MESSAGES_AR[text];
+  for (const [pattern, make] of PATTERNS) {
+    const m = pattern.exec(text);
+    if (m) return make(...m.slice(1));
+  }
+  return undefined;
+};

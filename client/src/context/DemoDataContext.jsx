@@ -34,7 +34,7 @@ const seedCustomers = [
 const seedItems = [
   { id: nextId(), name: 'Consulting services', nameAr: 'خدمات استشارية', category: 'Services', code: 'SRV-001', unit: 'Hour', price: 350, vatCategory: 'Standard 15%' },
   { id: nextId(), name: 'Laptop stand', nameAr: 'حامل حاسوب محمول', category: 'Goods', code: 'PRD-014', unit: 'Unit', price: 120, vatCategory: 'Standard 15%' },
-  { id: nextId(), name: 'Export shipping fee', nameAr: 'رسوم شحن التصدير', category: 'Services', code: 'SRV-022', unit: 'Shipment', price: 500, vatCategory: 'Zero-rated 0%' },
+  { id: nextId(), name: 'Export shipping fee', nameAr: 'رسوم شحن التصدير', category: 'Services', code: 'SRV-022', unit: 'Shipment', price: 500, vatCategory: 'Zero-rated 0%', exemptionReasonCode: 'VATEX-SA-34-1' },
 ];
 
 // Each invoice has its own copy of the customer, so editing or deleting a customer
@@ -100,6 +100,10 @@ export function DemoDataProvider({ children }) {
     return record;
   };
 
+  // the demo's stand-in for the server's delete: gone for good (the screens only offer it when no invoice uses the record)
+  const removeCustomer = (id) => setCustomers((prev) => prev.filter((c) => c.id !== id));
+  const removeItem = (id) => setItems((prev) => prev.filter((i) => i.id !== id));
+
   const updateItem = (id, changes) => {
     setItems((prev) =>
       prev.map((i) => (i.id === id ? { ...i, ...changes, code: changes.code === '' ? i.code : changes.code ?? i.code } : i))
@@ -119,7 +123,7 @@ export function DemoDataProvider({ children }) {
 
   const updateInvoice = (id, changes) => setInvoices(change(id, changes));
 
-  const value = { customers, items, invoices, addCustomer, updateCustomer, addItem, updateItem, addInvoice, updateInvoice, vatRate };
+  const value = { customers, items, invoices, addCustomer, updateCustomer, removeCustomer, addItem, updateItem, removeItem, addInvoice, updateInvoice, vatRate };
 
   return <DemoDataContext.Provider value={value}>{children}</DemoDataContext.Provider>;
 }

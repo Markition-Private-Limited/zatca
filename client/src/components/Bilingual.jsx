@@ -22,6 +22,17 @@ export const CUSTOMER_TYPES = {
   B2B: { en: 'Business (B2B)', ar: 'منشأة (B2B)' },
   B2C: { en: 'Individual (B2C)', ar: 'فرد (B2C)' },
 };
+// what the saved records call the two kinds of customer
+export const CUSTOMER_KINDS = { business: CUSTOMER_TYPES.B2B, individual: CUSTOMER_TYPES.B2C };
+
+// the three VAT categories; the standard rate comes from the platform setting, never written here
+export const vatLabel = (category, rate) =>
+  ({
+    standard: { en: `Standard ${rate}%`, ar: `أساسية ${rate}%` },
+    zero_rated: { en: 'Zero-rated 0%', ar: 'صفرية 0%' },
+    exempt: { en: 'Exempt', ar: 'معفاة' },
+  })[category];
+
 export const ROLE_LABELS = {
   owner: { en: 'Owner', ar: 'المالك' },
   accountant: { en: 'Accountant', ar: 'محاسب' },

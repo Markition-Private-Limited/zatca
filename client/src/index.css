@@ -1484,3 +1484,124 @@ html[dir='rtl'] :is(.num, .col-amount, .inv-total) { text-align: left; }
 @media (max-width: 900px) {
   html[dir='rtl'] .sidebar:not(.open) { transform: translateX(100%); }
 }
+
+/* ---------- Saved customers and items: states, field errors, deactivated rows ---------- */
+
+.state-card { display: grid; justify-items: center; gap: 12px; padding: 56px 24px; text-align: center; color: var(--text-muted); font-size: 14px; }
+.state-card strong { color: var(--text); font-size: 16px; font-weight: 600; }
+.state-card p { margin: 0; }
+.state-card .state-detail { max-width: 420px; }
+.state-card .bi-lines .ar { text-align: center; }
+.state-card button { margin: 4px 0 0; }
+.spinner { width: 28px; height: 28px; border: 3px solid var(--purple-tint); border-top-color: var(--purple); border-radius: 50%; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
+
+.field-error, .item-form small.field-error, .customer-form small.field-error { color: var(--error-text); font-size: 13px; font-weight: 500; line-height: 1.4; }
+.field-error .ar, .demo-banner .ar { line-height: 1.5; }
+.item-form small { font-size: 13px; font-weight: 400; color: var(--text-muted); }
+.item-form input.invalid, .item-form textarea.invalid { border-color: var(--error-text); background: #fffafa; }
+.item-form input.invalid:focus-visible, .item-form textarea.invalid:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--error-bg); }
+.item-form .error { margin: 0; }
+.inline-retry { display: inline; min-height: 0; margin: 0; padding: 0; border: 0; background: none; color: var(--purple); font: inherit; text-decoration: underline; }
+.inline-retry:hover:not(:disabled) { background: none; }
+
+.inactive-pill { display: inline-block; margin-top: 4px; padding: 1px 8px; border: 0.8px solid #dcd6e7; border-radius: 999px; background: #f1eff5; color: var(--text-muted); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.items-card tr.inactive td:not(:last-child) { opacity: 0.6; }
+
+.demo-banner { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-top: 16px; padding: 10px 14px; border: 0.8px solid #ecd48a; border-radius: var(--radius-sm); background: #fff8e1; color: #6b4e00; font-size: 13px; }
+.demo-banner strong { white-space: nowrap; }
+
+.confirm-name { margin: 0 0 8px; font-size: 15px; font-weight: 600; }
+.confirm-text { margin: 0 0 16px; font-size: 14px; color: var(--text-muted); }
+.item-form-actions.confirm-actions { margin-top: 16px; }
+.item-form-actions button.delete-confirm, .confirm-actions button.delete-confirm { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0; padding: 0 16px; border-radius: 8px; border: 0; background: #b3261e; color: #fff; font-size: 14px; }
+.confirm-actions button.delete-confirm:hover:not(:disabled) { background: #96201a; }
+.confirm-actions button.cancel { display: flex; align-items: center; min-height: 44px; margin: 0; padding: 0 16px; border-radius: 8px; background: var(--card-bg); border: 0.8px solid #dcd6e7; color: var(--text); font-size: 14px; }
+.confirm-actions button.cancel:hover:not(:disabled) { background: #f6f2ff; }
+.confirm-actions svg { width: 16px; height: 16px; }
+
+/* a dropdown with a long list scrolls, and can have a search box on top */
+.period-list { max-height: min(320px, 50vh); overflow-y: auto; }
+.period-list li.period-search { position: sticky; top: -4px; z-index: 1; display: block; min-height: 0; margin: -4px -4px 4px; padding: 8px; border-radius: 10px 10px 0 0; background: var(--card-bg); cursor: default; }
+.period-list li.period-search:hover { background: var(--card-bg); }
+.period-list li.period-search input { width: 100%; height: 38px; margin: 0; padding: 0 10px; border: 0.8px solid #dcd6e7; border-radius: 8px; font: inherit; font-size: 14px; font-weight: 400; }
+.period-list li.period-empty { display: block; min-height: 0; padding: 12px; color: var(--text-faint); font-size: 13px; font-weight: 400; cursor: default; }
+.reason-option { display: grid; gap: 2px; min-width: 0; padding: 6px 0; }
+.reason-option .bi-lines { font-size: 13px; font-weight: 500; line-height: 18px; }
+.reason-code { font-size: 12px; font-weight: 700; color: var(--purple); }
+.reason-detail { font-size: 13px; }
+.item-form button.period-trigger > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item-form .period-list li { align-items: flex-start; height: auto; }
+.item-form .period-list li svg { margin-top: 10px; flex-shrink: 0; }
+.item-form small > .ar { display: block; }
+
+/* ---------- Real invoices: list, form, document, reports (signed-in accounts) ---------- */
+
+/* a link that looks like a button (downloads and exports) */
+a.button-link { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; margin: 0; padding: 0 14px; border: 0.8px solid #dcd6e7; border-radius: 8px; background: var(--card-bg); color: var(--text); font-size: 14px; font-weight: 600; text-decoration: none; cursor: pointer; transition: background 0.15s ease; }
+a.button-link:hover { background: #f6f2ff; }
+a.button-link svg { flex-shrink: 0; width: 17px; height: 17px; }
+a.button-link.whatsapp { border-color: #1f9d55; background: #1f9d55; color: #fff; }
+a.button-link.whatsapp:hover { background: #17803f; }
+
+.pager { display: flex; align-items: center; justify-content: center; gap: 16px; padding: 14px 0 4px; font-size: 14px; color: var(--text-muted); }
+.pager button { margin: 0; min-height: 40px; padding: 0 14px; border: 0.8px solid #dcd6e7; background: var(--card-bg); color: var(--text); }
+.pager button:hover:not(:disabled) { background: #f6f2ff; }
+
+.buyer-modes { display: flex; flex-wrap: wrap; gap: 8px; }
+.inv-layout .buyer-modes button { border: 0.8px solid #dcd6e7; background: var(--card-bg); color: var(--text); font-weight: 500; }
+.inv-layout .buyer-modes button:hover:not(:disabled) { background: #f6f2ff; }
+.inv-layout .buyer-modes button.on { border-color: var(--purple); background: var(--purple-tint); color: var(--purple-dark); font-weight: 600; }
+.buyer-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 4px; }
+.buyer-grid .inv-field + .inv-field { margin-top: 0; }
+.inv-layout .buyer-grid input[type='text'], .inv-layout .inv-details input[type='text'], .inv-layout .inv-line-extra input[type='text'] { width: 100%; height: 44px; margin: 0; padding: 0 12px; border: 0.8px solid #dcd6e7; border-radius: 8px; font: inherit; font-size: 14px; font-weight: 400; }
+
+.inv-line-group { border-top: 0.8px solid var(--border); }
+.inv-line-group > .inv-line { border-top: 0; padding-bottom: 4px; }
+.inv-line-extra { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px 14px; padding: 4px 0 12px; }
+.inv-line-extra .inv-field + .inv-field { margin-top: 0; }
+.inv-line-extra .inv-reason { grid-column: span 2; }
+@container (max-width: 700px) { .inv-line-extra .inv-reason { grid-column: 1 / -1; } }
+@media (max-width: 640px) { .buyer-grid { grid-template-columns: minmax(0, 1fr); } .inv-line-extra .inv-reason { grid-column: 1 / -1; } }
+
+.locked-note { margin: 0 0 16px; padding: 10px 14px; border: 0.8px solid #cfe9da; border-radius: 10px; background: #f1faf5; color: #17633f; font-size: 13px; }
+.doc-cards-2 { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); margin-top: 16px; }
+.doc-qr { text-align: center; }
+.doc-qr img { display: block; margin: 0 auto 8px; background: #fff; }
+@media (max-width: 760px) { .doc-cards-2 { grid-template-columns: minmax(0, 1fr); } }
+.share-link { width: 100%; margin: 4px 0 0; font-size: 13px; }
+.logo-hint { display: block; margin-top: 4px; color: var(--text-muted); font-size: 12px; }
+.logo-current { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.logo-current button { margin-top: 10px; }
+.customer-history { margin-top: 18px; }
+.customer-history h3 { margin: 0 0 8px; font-size: 15px; }
+
+.note-lines { display: grid; gap: 10px; margin: 12px 0; }
+.note-line { display: grid; grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)) 36px; gap: 8px; align-items: end; padding: 10px 0; border-top: 0.8px solid var(--border); }
+.note-line label { display: grid; gap: 4px; margin: 0; }
+.note-line input { width: 100%; height: 44px; margin: 0; padding: 0 12px; border: 0.8px solid #dcd6e7; border-radius: 8px; font: inherit; font-size: 14px; }
+.note-line .inv-cell-label { display: block; font-size: 12px; color: var(--text-muted); }
+.note-line .inv-remove { width: 36px; min-height: 44px; margin: 0; padding: 0; background: none; color: var(--text-muted); font-size: 22px; }
+.note-line .inv-remove:hover:not(:disabled) { background: #fff0f1; color: #872c38; }
+.note-total { margin: 4px 0 0; font-weight: 700; }
+@media (max-width: 640px) { .note-line { grid-template-columns: repeat(3, minmax(0, 1fr)); } .note-name { grid-column: 1 / -1; } .note-line .inv-remove { grid-column: 1 / -1; width: 100%; } }
+
+.report-toolbar label { display: grid; gap: 4px; margin: 0; font-size: 13px; font-weight: 500; color: var(--text-muted); }
+.report-toolbar a.button-link { min-height: 40px; margin-top: auto; }
+.report-figure { margin-top: 8px; font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.modal p.muted { font-size: 13.5px; font-weight: 400; line-height: 1.5; }
+.note-name .sub { display: block; }
+
+/* the real invoice list has more filters than the demo's: lay them out on a grid so none overlaps another */
+.filters.filters-wide { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.filters.filters-wide > * { flex: none; min-width: 0; }
+.filters.filters-wide > :first-child { grid-column: span 2; }
+.filters.filters-wide > .filter-dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-column: span 2; }
+.filters.filters-wide > .filter-dates > * { min-width: 0; }
+@media (max-width: 640px) {
+  .filters.filters-wide > :first-child, .filters.filters-wide > .filter-dates { grid-column: auto; }
+  .filters.filters-wide > .filter-dates { grid-template-columns: minmax(0, 1fr); }
+}
+
+.badge.demo-badge { background: #fff4d6; color: #7a5200; border: 0.8px solid #f0d58a; font-weight: 700; }

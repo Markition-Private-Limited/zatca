@@ -2,6 +2,7 @@ import { useText } from '../context/LanguageContext.jsx';
 import { useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
+import { SampleDataNotice } from '../components/RecordStates.jsx';
 import { useDemoData } from '../context/DemoDataContext.jsx';
 import { isViewer, ROLES } from '../access.js';
 import { formatDate, invoiceTotals, lineTotals, money, vatRate } from '../invoicing.js';
@@ -10,7 +11,7 @@ import Modal from '../components/Modal.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { Ar, Bi, BiLines, STATUS_LABELS, TYPE_LABELS, Name } from '../components/Bilingual.jsx';
-import { IconArrowLeft, IconBan, IconCheck, IconFileMinus, IconFilePlus, IconPrinter } from '../components/icons.jsx';
+import { IconArrowLeft, IconCheck, IconFileMinus, IconFilePlus, IconPrinter } from '../components/icons.jsx';
 
 export default function InvoiceDetails() {
   const t = useText();
@@ -18,7 +19,6 @@ export default function InvoiceDetails() {
   const { user } = useAuth();
   const { invoices, updateInvoice } = useDemoData();
   const toast = useToast();
-  const [voiding, setVoiding] = useState(false);
 
   const inv = invoices.find((i) => String(i.id) === id);
   // a cashier can only open their own invoices, even with the address typed in
@@ -34,16 +34,15 @@ export default function InvoiceDetails() {
     updateInvoice(inv.id, { status: 'Issued' });
     toast({ en: `Invoice ${inv.number} issued`, ar: `تم إصدار الفاتورة ${inv.number}` });
   };
-  const makeVoid = () => {
-    updateInvoice(inv.id, { status: 'Cancelled' });
-    setVoiding(false);
-    toast({ en: `${inv.number} is now void`, ar: `تم إلغاء المستند ${inv.number}` });
-  };
   // these buttons belong to later modules
   const notYet = (en, ar) => () => toast({ info: true, en, ar });
 
   return (
     <div className="content wide-content">
+      <SampleDataNotice
+        en="This invoice is sample data, not a record of your company."
+        ar="هذه الفاتورة بيانات تجريبية وليست سجلًا لشركتك."
+      />
       <div className="dash-header items-header">
         <div className="doc-title">
           <Link to="/invoices" className="doc-back" title={t('Back to invoices', 'العودة إلى الفواتير')} aria-label="Back to invoices">
@@ -77,11 +76,6 @@ export default function InvoiceDetails() {
                 <IconFilePlus /> <Bi en="Debit note" ar="إشعار مدين" />
               </button>
             </>
-          )}
-          {!draft && inv.status !== 'Cancelled' && (
-            <button type="button" className="danger" disabled={readOnly} onClick={() => setVoiding(true)}>
-              <IconBan /> <Bi en="Void" ar={note ? 'إلغاء الإشعار' : 'إلغاء الفاتورة'} />
-            </button>
           )}
         </div>
       </div>
@@ -170,22 +164,6 @@ export default function InvoiceDetails() {
         />
       </p>
 
-      {voiding && (
-        <Modal title={`Void ${inv.number}?`} titleAr={`إلغاء ${inv.number}؟`} onClose={() => setVoiding(false)}>
-          <div className="void-text">
-            <p>It will no longer count in your totals. You can still find it with “Show void”. This can't be undone.</p>
-            <p><Ar>لن يُحتسب في الإجماليات بعد الآن، ويمكنك العثور عليه عبر «عرض الملغاة». لا يمكن التراجع عن ذلك.</Ar></p>
-          </div>
-          <div className="modal-actions">
-            <button type="button" onClick={() => setVoiding(false)}>
-              <Bi en="Keep it" ar="الاحتفاظ به" />
-            </button>
-            <button type="button" className="danger" onClick={makeVoid}>
-              <Bi en="Void" ar="إلغاء" />
-            </button>
-          </div>
-        </Modal>
-      )}
     </div>
   );
 }

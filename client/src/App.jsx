@@ -1,11 +1,20 @@
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth, PREVIEW_USER } from './context/AuthContext.jsx';
 import { DemoDataProvider } from './context/DemoDataContext.jsx';
+import { VatProvider } from './context/VatContext.jsx';
 import AppShell from './components/AppShell.jsx';
 import { ToastProvider } from './components/Toast.jsx';
 import LanguagePicker from './components/LanguagePicker.jsx';
 import { LanguageProvider } from './context/LanguageContext.jsx';
 import { canAccessRoute } from './access.js';
+import { DEMO } from './demo.js';
+
+// The deployed demo (no server) keeps its sample-data screens. Signed-in accounts get the screens that use real data.
+const Dashboard = DEMO ? DemoDashboard : RealDashboard;
+const Invoices = DEMO ? DemoInvoices : RealInvoices;
+const NewInvoice = DEMO ? DemoNewInvoice : RealNewInvoice;
+const InvoiceDetails = DEMO ? DemoInvoiceDetails : RealInvoiceDetails;
+const Reports = DEMO ? DemoReports : RealReports;
 
 import Signup from './pages/Signup.jsx';
 import Login from './pages/Login.jsx';
@@ -14,13 +23,18 @@ import ResetPassword from './pages/ResetPassword.jsx';
 import AcceptInvite from './pages/AcceptInvite.jsx';
 import CompanySetup from './pages/CompanySetup.jsx';
 import Team from './pages/Team.jsx';
-import Dashboard from './pages/Dashboard.jsx';
-import Invoices from './pages/Invoices.jsx';
-import NewInvoice from './pages/NewInvoice.jsx';
-import InvoiceDetails from './pages/InvoiceDetails.jsx';
+import DemoDashboard from './pages/Dashboard.jsx';
+import DemoInvoices from './pages/Invoices.jsx';
+import DemoNewInvoice from './pages/NewInvoice.jsx';
+import DemoInvoiceDetails from './pages/InvoiceDetails.jsx';
+import RealDashboard from './pages/real/Dashboard.jsx';
+import RealInvoices from './pages/real/Invoices.jsx';
+import RealNewInvoice from './pages/real/NewInvoice.jsx';
+import RealInvoiceDetails from './pages/real/InvoiceDetails.jsx';
+import RealReports from './pages/real/Reports.jsx';
 import Customers from './pages/Customers.jsx';
 import Items from './pages/Items.jsx';
-import Reports from './pages/Reports.jsx';
+import DemoReports from './pages/Reports.jsx';
 import ZatcaSettings from './pages/ZatcaSettings.jsx';
 
 // en and ar name the page in the top bar
@@ -80,6 +94,14 @@ function AppRoutes() {
         path="/invoices/new"
         element={
           <RequireAuth en="New invoice" ar="فاتورة جديدة">
+            <NewInvoice />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/invoices/:id/edit"
+        element={
+          <RequireAuth en="Edit draft" ar="تعديل المسودة">
             <NewInvoice />
           </RequireAuth>
         }
@@ -149,6 +171,7 @@ export default function App() {
   return (
     <LanguageProvider>
     <AuthProvider>
+      <VatProvider>
       <DemoDataProvider>
         <ToastProvider>
           <BrowserRouter>
@@ -156,6 +179,7 @@ export default function App() {
           </BrowserRouter>
         </ToastProvider>
       </DemoDataProvider>
+      </VatProvider>
     </AuthProvider>
     </LanguageProvider>
   );

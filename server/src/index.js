@@ -1,11 +1,17 @@
 import 'dotenv/config';
 import { createApp } from './app.js';
 import { connectDB } from './config/db.js';
+import { ensurePlatformDefaults } from './utils/platformSettings.js';
+import { Customer } from './models/Customer.js';
+import { Item } from './models/Item.js';
+import { Invoice } from './models/Invoice.js';
 
 const PORT = process.env.PORT || 5000;
 
 connectDB()
-  .then(() => {
+  .then(async () => {
+    await ensurePlatformDefaults(); // the standard VAT rate must exist before anyone asks for it
+    await Promise.all([Customer.init(), Item.init(), Invoice.init()]); // make sure the unique indexes exist (invoice numbers depend on one)
     const app = createApp();
     app.listen(PORT, () => console.log(`Server listening on port ${PORT}`));
   })

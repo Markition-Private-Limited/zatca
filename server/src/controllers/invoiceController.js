@@ -1,33 +1,519 @@
-import { Invoice } from '../models/Invoice.js';
+import crypto from 'node:crypto';
+import ExcelJS from 'exceljs';
+import { Invoice, INVOICE_TYPES } from '../models/Invoice.js';
+import { Company } from '../models/Company.js';
 import { ROLES } from '../constants/roles.js';
+import { audit } from '../models/AuditLog.js';
+import { getVatSettings } from '../utils/platformSettings.js';
+import { HttpError, isObjectId, str, validationFailed } from '../utils/http.js';
+import { checkBuyer, resolveBuyer, resolveLines, withFigures } from '../utils/invoiceBuild.js';
+import { buildPhase1Qr, qrPng } from '../utils/qr.js';
+import { renderInvoicePdf, titleFor } from '../utils/invoicePdf.js';
+import { isValidEmail } from '../utils/validators.js';
+import { sendEmail } from '../utils/email.js';
+import { formatNumber, listFilter, scopeFor, summarize, SUMMARY_FIELDS, withNextSequence } from '../utils/invoiceHelpers.js';
 
-export async function createInvoice(req, res) {
-  // req.company is attached by requireCompanyComplete and is guaranteed complete here.
-  const invoice = await Invoice.create({
-    companyId: req.user.companyId,
-    createdBy: req.user._id,
-    reference: req.body?.reference || '',
-  });
-  return res.status(201).json({ invoice });
+// ---------- small helpers
+
+const sellerSnapshot = (company) => ({
+  nameEn: company.legalNameEn,
+  nameAr: company.legalNameAr,
+  vatNumber: company.vatNumber,
+  crNumber: company.crNumber,
+  idType: '',
+  idNumber: '',
+  address: { ...company.address.toObject(), country: company.address.country || 'SA' },
+  phone: '',
+  email: '',
+});
+
+const publicBase = (req) => process.env.PUBLIC_BASE_URL || `${req.protocol}://${req.get('host')}`;
+const shareUrl = (req, token) => `${publicBase(req)}/api/public/invoices/${token}/pdf`;
+
+// Finds one document of the caller's company. A cashier may only touch their own: someone else's is refused (403).
+async function findOwn(req, id) {
+  if (!isObjectId(id)) throw new HttpError(404, 'Invoice not found.');
+  const doc = await Invoice.findOne({ _id: id, companyId: req.user.companyId });
+  if (!doc) throw new HttpError(404, 'Invoice not found.');
+  if (req.user.role === ROLES.CASHIER && !doc.createdBy.equals(req.user._id)) throw new HttpError(403, 'Forbidden');
+  return doc;
+}
+
+async function loadCompany(req, { logo = false } = {}) {
+  const q = Company.findById(req.user.companyId);
+  if (logo) q.select('+logo');
+  const company = await q;
+  if (!company) throw new HttpError(404, 'Company not found.');
+  return company;
+}
+
+function requireIssuable(company) {
+  if (!company.isProfileComplete()) {
+    throw new HttpError(409, {
+      code: 'PROFILE_INCOMPLETE',
+      error: 'Company profile is incomplete. VAT number, CR number, legal names and address are required before invoices can be issued.',
+    });
+  }
+  // After the free trial, with no subscription, people can still view and download, but not issue.
+  if (!company.isTrialActive()) {
+    throw new HttpError(403, {
+      code: 'TRIAL_ENDED',
+      error: 'Your free trial has ended. You can still view and download your documents, but you can’t issue new ones.',
+    });
+  }
+}
+
+function qrFor(company, issuedAt, totals) {
+  try {
+    return buildPhase1Qr({
+      sellerName: company.legalNameAr || company.legalNameEn,
+      vatNumber: company.vatNumber,
+      issuedAt,
+      grandTotal: totals.grandTotal,
+      totalVat: totals.totalVat,
+    });
+  } catch {
+    throw new HttpError(409, 'The company’s legal name is too long to fit in the QR code. Shorten it in Company settings.');
+  }
+}
+
+async function detailOf(req, doc) {
+  const o = doc.toObject();
+  const out = {
+    ...o,
+    id: o._id,
+    shareUrl: o.shareToken ? shareUrl(req, o.shareToken) : null,
+    shareToken: undefined,
+    remainingToCredit: null,
+    creditedTotal: (o.creditedHalalas || 0) / 100,
+    creditedHalalas: undefined,
+    relatedNotes: [],
+  };
+  if (o.status === 'issued' && o.docType === 'invoice') {
+    const grandH = Math.round(o.totals.grandTotal * 100);
+    out.remainingToCredit = (grandH - (o.creditedHalalas || 0)) / 100;
+    const related = await Invoice.find({ companyId: o.companyId, originalInvoiceId: o._id }).select(SUMMARY_FIELDS).sort({ sequence: 1 }).lean();
+    out.relatedNotes = related.map(summarize);
+  }
+  return out;
+}
+
+const MAX_REF = 100;
+const MAX_NOTES = 1000;
+
+// ---------- list, export, one
+
+export async function listInvoices(req, res) {
+  const filter = listFilter(req);
+  const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+  const limit = Math.min(200, Math.max(1, parseInt(req.query.limit, 10) || 25));
+  const [docs, total] = await Promise.all([
+    Invoice.find(filter).select(SUMMARY_FIELDS).sort({ docDate: -1, _id: -1 }).skip((page - 1) * limit).limit(limit).lean(),
+    Invoice.countDocuments(filter),
+  ]);
+  return res.json({ invoices: docs.map(summarize), total, page, limit });
+}
+
+export async function exportInvoices(req, res) {
+  const filter = listFilter(req);
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', 'attachment; filename="invoices.xlsx"');
+  const wb = new ExcelJS.stream.xlsx.WorkbookWriter({ stream: res, useStyles: true });
+  const ws = wb.addWorksheet('Invoices');
+  ws.columns = [
+    { header: 'Number', key: 'number', width: 16 },
+    { header: 'Document', key: 'doc', width: 14 },
+    { header: 'Type', key: 'type', width: 12 },
+    { header: 'Status', key: 'status', width: 10 },
+    { header: 'Date', key: 'date', width: 20 },
+    { header: 'Customer', key: 'customer', width: 30 },
+    { header: 'Customer VAT number', key: 'vat', width: 20 },
+    { header: 'Subtotal (excl. VAT)', key: 'subtotal', width: 18 },
+    { header: 'VAT', key: 'totalVat', width: 12 },
+    { header: 'Total (incl. VAT)', key: 'grand', width: 18 },
+    { header: 'Original invoice', key: 'orig', width: 16 },
+    { header: 'Reference', key: 'ref', width: 20 },
+  ];
+  ws.getRow(1).font = { bold: true };
+  const cursor = Invoice.find(filter).select(SUMMARY_FIELDS).sort({ docDate: -1, _id: -1 }).lean().cursor();
+  const DOC = { invoice: 'Invoice', credit_note: 'Credit note', debit_note: 'Debit note' };
+  for await (const d of cursor) {
+    const s = summarize(d);
+    ws
+      .addRow({
+        number: s.number || '(draft)',
+        doc: DOC[s.docType],
+        type: s.invoiceType === 'standard' ? 'Standard' : 'Simplified',
+        status: s.status === 'issued' ? 'Issued' : 'Draft',
+        date: new Date(s.date).toISOString().slice(0, 19).replace('T', ' '),
+        customer: s.customerNameEn || s.customerNameAr,
+        vat: s.customerVatNumber,
+        subtotal: s.subtotal,
+        totalVat: s.totalVat,
+        grand: s.grandTotal,
+        orig: s.originalNumber,
+        ref: s.reference,
+      })
+      .commit();
+  }
+  ws.commit();
+  await wb.commit();
 }
 
 export async function getInvoice(req, res) {
-  const invoice = await Invoice.findOne({ _id: req.params.id, companyId: req.user.companyId });
-  if (!invoice) return res.status(404).json({ error: 'Invoice not found.' });
-
-  if (req.user.role === ROLES.CASHIER && !invoice.createdBy.equals(req.user._id)) {
-    return res.status(403).json({ error: 'Forbidden' });
-  }
-
-  return res.json({ invoice });
+  const doc = await findOwn(req, req.params.id);
+  return res.json({ invoice: await detailOf(req, doc) });
 }
 
-export async function listInvoices(req, res) {
-  const filter = { companyId: req.user.companyId };
-  // Cashiers only ever see their own invoices; every other role sees all of the company's.
-  if (req.user.role === ROLES.CASHIER) {
-    filter.createdBy = req.user._id;
+// ---------- drafts
+
+async function readDraftBody(req, body, { existing } = {}) {
+  const errors = {};
+  const invoiceType = str(body.invoiceType);
+  if (!INVOICE_TYPES.includes(invoiceType)) errors.invoiceType = 'Choose standard or simplified.';
+  const { buyer, customerId } = await resolveBuyer({ companyId: req.user.companyId, body, invoiceType, existing, errors });
+  const { lines, itemIds } = await resolveLines({ companyId: req.user.companyId, body, existing, errors });
+  const reference = str(body.reference);
+  const notes = str(body.notes);
+  if (reference.length > MAX_REF) errors.reference = `At most ${MAX_REF} characters.`;
+  if (notes.length > MAX_NOTES) errors.notes = `At most ${MAX_NOTES} characters.`;
+  return { errors, invoiceType, buyer, customerId, lines, itemIds, reference, notes };
+}
+
+export async function createInvoice(req, res) {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const parsed = await readDraftBody(req, body);
+  if (Object.keys(parsed.errors).length) return validationFailed(res, parsed.errors);
+
+  const { standardRate } = await getVatSettings();
+  const { lines, totals } = withFigures(parsed.lines, standardRate);
+  const draft = await Invoice.create({
+    companyId: req.user.companyId,
+    createdBy: req.user._id,
+    status: 'draft',
+    docType: 'invoice',
+    invoiceType: parsed.invoiceType,
+    buyer: parsed.buyer,
+    customerId: parsed.customerId,
+    itemIds: parsed.itemIds,
+    lines,
+    totals,
+    reference: parsed.reference,
+    notes: parsed.notes,
+  });
+  await audit(req, 'invoice.draft_created', draft);
+
+  if (body.issue === true) {
+    const issued = await issueDraft(req, draft);
+    return res.status(201).json({ invoice: await detailOf(req, issued) });
   }
-  const invoices = await Invoice.find(filter).sort({ createdAt: -1 });
-  return res.json({ invoices });
+  return res.status(201).json({ invoice: await detailOf(req, draft) });
+}
+
+export async function updateInvoice(req, res) {
+  const doc = await findOwn(req, req.params.id);
+  if (doc.status !== 'draft') {
+    await audit(req, 'invoice.edit_refused', doc, 'Tried to change an issued document.');
+    throw new HttpError(409, 'An issued invoice can’t be edited. To correct it, issue a credit or debit note.');
+  }
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const parsed = await readDraftBody(req, body, { existing: doc });
+  if (Object.keys(parsed.errors).length) return validationFailed(res, parsed.errors);
+
+  const { standardRate } = await getVatSettings();
+  const { lines, totals } = withFigures(parsed.lines, standardRate);
+  const set = {
+    invoiceType: parsed.invoiceType,
+    buyer: parsed.buyer,
+    itemIds: parsed.itemIds,
+    lines,
+    totals,
+    reference: parsed.reference,
+    notes: parsed.notes,
+  };
+  const update = parsed.customerId ? { $set: { ...set, customerId: parsed.customerId } } : { $set: set, $unset: { customerId: '' } };
+  // the filter says "still a draft": if it was issued a moment ago, nothing is written
+  const updated = await Invoice.findOneAndUpdate({ _id: doc._id, companyId: doc.companyId, status: 'draft' }, update, { new: true });
+  if (!updated) {
+    await audit(req, 'invoice.edit_refused', doc, 'Tried to change a document that was just issued.');
+    throw new HttpError(409, 'This invoice was issued while you were editing it, so it can’t be changed.');
+  }
+  if (body.issue === true) {
+    const issued = await issueDraft(req, updated);
+    return res.json({ invoice: await detailOf(req, issued) });
+  }
+  return res.json({ invoice: await detailOf(req, updated) });
+}
+
+// Nothing is ever voided or cancelled: an issued document stays as it is and is corrected with a credit or debit note.
+export async function refuseVoid(req, res) {
+  const doc = await findOwn(req, req.params.id);
+  await audit(req, 'invoice.void_refused', doc, `Tried to ${req.params.action} ${doc.number || 'a draft'}.`);
+  throw new HttpError(409, 'Documents can’t be voided or cancelled. To correct an issued invoice, issue a credit or debit note.');
+}
+
+export async function deleteInvoice(req, res) {
+  const doc = await findOwn(req, req.params.id);
+  if (doc.status !== 'draft') {
+    await audit(req, 'invoice.delete_refused', doc, 'Tried to delete an issued document.');
+    throw new HttpError(409, 'An issued invoice can’t be deleted.');
+  }
+  const result = await Invoice.deleteOne({ _id: doc._id, companyId: doc.companyId, status: 'draft' });
+  if (result.deletedCount === 0) {
+    await audit(req, 'invoice.delete_refused', doc, 'Tried to delete a document that was just issued.');
+    throw new HttpError(409, 'This invoice was issued a moment ago, so it can’t be deleted.');
+  }
+  await audit(req, 'invoice.draft_deleted', doc);
+  return res.json({ ok: true });
+}
+
+// ---------- issuing
+
+async function issueDraft(req, draft) {
+  const company = await loadCompany(req);
+  requireIssuable(company);
+
+  // Use the saved customer's details as they are right now; otherwise the buyer typed on the draft.
+  const errors = {};
+  let buyer = draft.buyer.toObject();
+  let customerId = draft.customerId;
+  if (draft.customerId) {
+    const r = await resolveBuyer({ companyId: company._id, body: { customerId: String(draft.customerId) }, invoiceType: draft.invoiceType, existing: draft, errors });
+    buyer = r.buyer;
+    customerId = r.customerId;
+  } else {
+    checkBuyer(buyer, draft.invoiceType, errors);
+  }
+  if (Object.keys(errors).length) throw new HttpError(400, { error: 'Please correct the highlighted fields.', fields: errors });
+
+  const rawLines = draft.lines.map((l) => {
+    const o = l.toObject();
+    return { itemId: o.itemId, nameEn: o.nameEn, nameAr: o.nameAr, unit: o.unit, quantity: o.quantity, unitPrice: o.unitPrice, discount: o.discount, vatCategory: o.vatCategory, exemptionReasonCode: o.exemptionReasonCode, exemptionReasonEn: o.exemptionReasonEn, exemptionReasonAr: o.exemptionReasonAr };
+  });
+  if (rawLines.length === 0) throw new HttpError(400, { error: 'Please correct the highlighted fields.', fields: { lines: 'Add at least one line.' } });
+
+  const { standardRate } = await getVatSettings();
+  const { lines, totals } = withFigures(rawLines, standardRate);
+  const issuedAt = new Date();
+  const uuid = crypto.randomUUID();
+  const qr = qrFor(company, issuedAt, totals);
+  const seller = sellerSnapshot(company);
+
+  const issued = await withNextSequence(company._id, async (sequence) => {
+    const set = {
+      status: 'issued',
+      sequence,
+      number: formatNumber('invoice', sequence),
+      uuid,
+      issuedAt,
+      docDate: issuedAt,
+      seller,
+      buyer,
+      lines,
+      totals,
+      qr,
+      standardRatePercent: standardRate,
+      itemIds: rawLines.filter((l) => l.itemId).map((l) => l.itemId),
+    };
+    if (customerId) set.customerId = customerId;
+    const update = customerId ? { $set: set } : { $set: set, $unset: { customerId: '' } };
+    // only a draft can be turned into an issued document, and only once
+    const doc = await Invoice.findOneAndUpdate({ _id: draft._id, companyId: company._id, status: 'draft' }, update, { new: true });
+    if (!doc) throw new HttpError(409, 'This invoice is already issued, or it no longer exists.');
+    return doc;
+  });
+  await audit(req, 'invoice.issued', issued);
+  return issued;
+}
+
+export async function issueInvoice(req, res) {
+  const doc = await findOwn(req, req.params.id);
+  if (doc.status !== 'draft') throw new HttpError(409, 'This invoice is already issued.');
+  const issued = await issueDraft(req, doc);
+  return res.json({ invoice: await detailOf(req, issued) });
+}
+
+// ---------- credit and debit notes
+
+export async function createNote(req, res) {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const original = await findOwn(req, req.params.id);
+  if (original.docType !== 'invoice' || original.status !== 'issued') {
+    throw new HttpError(409, 'A credit or debit note can only be issued against an invoice that has been issued.');
+  }
+  const docType = str(body.docType);
+  const errors = {};
+  if (!['credit_note', 'debit_note'].includes(docType)) errors.docType = 'Choose credit note or debit note.';
+  const reason = str(body.reason);
+  if (!reason) errors.reason = 'Enter the reason for this note.';
+  else if (reason.length > 500) errors.reason = 'At most 500 characters.';
+
+  const { lines: rawLines, itemIds } = await resolveLines({ companyId: req.user.companyId, body, existing: original, errors });
+  if (Object.keys(errors).length) return validationFailed(res, errors);
+
+  const company = await loadCompany(req);
+  requireIssuable(company);
+
+  const { standardRate } = await getVatSettings();
+  const { lines, totals } = withFigures(rawLines, standardRate);
+  // a note has the same type as the invoice it belongs to
+  const invoiceType = original.invoiceType;
+  const amountH = Math.round(totals.grandTotal * 100);
+
+  let reserved = false;
+  if (docType === 'credit_note') {
+    if (amountH <= 0) return validationFailed(res, { lines: 'A credit note must be for more than 0.' });
+    const grandH = Math.round(original.totals.grandTotal * 100);
+    // Taken in one atomic step, so two credit notes issued together can never add up to more than the invoice.
+    const r = await Invoice.updateOne(
+      { _id: original._id, companyId: original.companyId, creditedHalalas: { $lte: grandH - amountH } },
+      { $inc: { creditedHalalas: amountH } }
+    );
+    if (r.modifiedCount === 0) {
+      const fresh = await Invoice.findById(original._id).select('creditedHalalas');
+      const remaining = (grandH - (fresh?.creditedHalalas || 0)) / 100;
+      await audit(req, 'note.refused_over_balance', original, `Credit note of ${amountH / 100} against a remaining balance of ${remaining}.`);
+      throw new HttpError(409, {
+        code: 'OVER_BALANCE',
+        error: `This credit note (${(amountH / 100).toFixed(2)} SAR) is more than what is left to credit on ${original.number}: ${remaining.toFixed(2)} SAR.`,
+        remaining,
+      });
+    }
+    reserved = true;
+  }
+
+  const issuedAt = new Date();
+  const uuid = crypto.randomUUID();
+  let issued;
+  try {
+    const qr = qrFor(company, issuedAt, totals);
+    issued = await withNextSequence(company._id, (sequence) =>
+      Invoice.create({
+        companyId: company._id,
+        createdBy: req.user._id,
+        status: 'issued',
+        docType,
+        invoiceType,
+        sequence,
+        number: formatNumber(docType, sequence),
+        uuid,
+        issuedAt,
+        docDate: issuedAt,
+        qr,
+        standardRatePercent: standardRate,
+        seller: sellerSnapshot(company),
+        buyer: original.buyer.toObject(),
+        customerId: original.customerId,
+        itemIds,
+        lines,
+        totals,
+        reference: str(body.reference).slice(0, MAX_REF),
+        notes: str(body.notes).slice(0, MAX_NOTES),
+        originalInvoiceId: original._id,
+        originalNumber: original.number,
+        reason,
+      })
+    );
+  } catch (err) {
+    // the number was never used, so give the credit back
+    if (reserved) await Invoice.updateOne({ _id: original._id }, { $inc: { creditedHalalas: -amountH } });
+    throw err;
+  }
+  await audit(req, `${docType}.issued`, issued, `Against ${original.number}.`);
+  return res.status(201).json({ invoice: await detailOf(req, issued) });
+}
+
+// ---------- the document itself: PDF, QR, sharing
+
+function requireIssued(doc) {
+  if (doc.status !== 'issued') throw new HttpError(409, 'Only an issued document has a PDF, a QR code and a share link.');
+}
+
+async function pdfOf(req, doc) {
+  const company = await Company.findById(doc.companyId).select('+logo');
+  return renderInvoicePdf(doc.toObject(), { logo: company?.logo?.data ? { data: company.logo.data } : null });
+}
+
+export async function invoicePdf(req, res) {
+  const doc = await findOwn(req, req.params.id);
+  requireIssued(doc);
+  const pdf = await pdfOf(req, doc);
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `${req.query.download ? 'attachment' : 'inline'}; filename="${doc.number}.pdf"`);
+  res.setHeader('Cache-Control', 'private, no-store');
+  return res.send(pdf);
+}
+
+export async function invoiceQr(req, res) {
+  const doc = await findOwn(req, req.params.id);
+  requireIssued(doc);
+  res.setHeader('Content-Type', 'image/png');
+  res.setHeader('Cache-Control', 'private, max-age=3600');
+  return res.send(await qrPng(doc.qr, { size: 400 }));
+}
+
+async function ensureShareToken(doc) {
+  if (doc.shareToken) return doc.shareToken;
+  const token = crypto.randomBytes(32).toString('base64url');
+  // only sets it if nobody else did at the same moment
+  await Invoice.updateOne({ _id: doc._id, shareToken: { $exists: false } }, { $set: { shareToken: token, sharedAt: new Date() } });
+  const fresh = await Invoice.findById(doc._id).select('shareToken');
+  return fresh.shareToken;
+}
+
+export async function shareInvoice(req, res) {
+  const doc = await findOwn(req, req.params.id);
+  requireIssued(doc);
+  const token = await ensureShareToken(doc);
+  await audit(req, 'invoice.shared', doc);
+  return res.json({ shareUrl: shareUrl(req, token) });
+}
+
+export async function emailInvoice(req, res) {
+  const doc = await findOwn(req, req.params.id);
+  requireIssued(doc);
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const to = str(body.to).toLowerCase() || doc.buyer?.email || '';
+  if (!isValidEmail(to)) return validationFailed(res, { to: 'Enter a valid email address.' });
+
+  const token = await ensureShareToken(doc);
+  const title = titleFor(doc.docType, doc.invoiceType);
+  const company = doc.seller?.nameEn || doc.seller?.nameAr || '';
+  const note = str(body.message).slice(0, 1000);
+  const pdf = await pdfOf(req, doc);
+  await sendEmail({
+    to,
+    subject: `${title.en} ${doc.number} from ${company} / ${title.ar} ${doc.number}`,
+    text: `${note ? `${note}\n\n` : ''}Please find ${title.en} ${doc.number} attached.\nYou can also open it here: ${shareUrl(req, token)}\n\nمرفق ${title.ar} رقم ${doc.number}.`,
+    attachments: [{ filename: `${doc.number}.pdf`, content: pdf, contentType: 'application/pdf' }],
+  });
+  await audit(req, 'invoice.emailed', doc, `To ${to}.`);
+  return res.json({ ok: true, to });
+}
+
+// No sign-in: anyone with the (unguessable) link sees this one document, and nothing else.
+export async function publicPdf(req, res) {
+  const token = String(req.params.token || '');
+  if (!/^[A-Za-z0-9_-]{32,64}$/.test(token)) return res.status(404).json({ error: 'Not found.' });
+  const doc = await Invoice.findOne({ shareToken: token, status: 'issued' });
+  if (!doc) return res.status(404).json({ error: 'Not found.' });
+  const pdf = await pdfOf(null, doc);
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `inline; filename="${doc.number}.pdf"`);
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  return res.send(pdf);
+}
+
+// ---------- one customer's history
+
+export async function customerInvoices(req, res) {
+  const { id } = req.params;
+  if (!isObjectId(id)) return res.status(404).json({ error: 'Customer not found.' });
+  const docs = await Invoice.find({ ...scopeFor(req), customerId: id, status: 'issued' })
+    .select(SUMMARY_FIELDS)
+    .sort({ docDate: -1 })
+    .limit(500)
+    .lean();
+  return res.json({ invoices: docs.map(summarize) });
 }

@@ -2,6 +2,7 @@ import { useText } from '../context/LanguageContext.jsx';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
+import { SampleDataNotice } from '../components/RecordStates.jsx';
 import { useDemoData } from '../context/DemoDataContext.jsx';
 import { isThisMonth, salesTotals } from '../invoicing.js';
 import { Bi, BiLines, PageTitle } from '../components/Bilingual.jsx';
@@ -78,6 +79,10 @@ export default function Dashboard() {
 
   return (
     <div className="content wide-content dashboard">
+      <SampleDataNotice
+        en="The figures on this page are sample data, not your company’s."
+        ar="الأرقام في هذه الصفحة بيانات تجريبية وليست أرقام شركتك."
+      />
       <div className="dash-header">
         <PageTitle
           eyebrow={{ en: 'Workspace overview', ar: 'نظرة عامة على مساحة العمل' }}

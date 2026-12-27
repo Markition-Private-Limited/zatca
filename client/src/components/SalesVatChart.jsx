@@ -26,7 +26,9 @@ function niceMax(max) {
 
 function formatK(value) {
   if (value === 0) return '0';
-  return `${Math.round(value / 1000)}k`;
+  // small figures (a new company's first invoices) stay whole numbers, not "0k"
+  if (Math.abs(value) < 1000) return String(Math.round(value));
+  return `${Number((value / 1000).toFixed(1))}k`;
 }
 
 function smoothPath(points) {

@@ -7,7 +7,7 @@ import { sendAccountLockedEmail, sendPasswordResetEmail } from '../utils/email.j
 
 const MAX_LOGIN_ATTEMPTS = Number(process.env.MAX_LOGIN_ATTEMPTS) || 5;
 const LOCKOUT_MINUTES = Number(process.env.LOCKOUT_MINUTES) || 15;
-const TRIAL_PERIOD_DAYS = Number(process.env.TRIAL_PERIOD_DAYS) || 14;
+const TRIAL_PERIOD_DAYS = Number(process.env.TRIAL_PERIOD_DAYS) || 10;
 const RESET_TOKEN_MINUTES = 30;
 
 const COOKIE_OPTIONS = {

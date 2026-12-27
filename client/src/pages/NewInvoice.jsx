@@ -3,10 +3,14 @@ import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useDemoData, INVOICE_TYPES } from '../context/DemoDataContext.jsx';
+import { DEMO } from '../demo.js';
+import { useVat } from '../context/VatContext.jsx';
+import { useCustomerPicker, useItemPicker } from '../data/records.js';
 import { isViewer } from '../access.js';
 import { addressOf, lineTotals, money, round } from '../invoicing.js';
 import Dropdown from '../components/Dropdown.jsx';
 import { useToast } from '../components/Toast.jsx';
+import { DemoBanner } from '../components/RecordStates.jsx';
 import { Ar, Bi, BiLines, Message, En, Title } from '../components/Bilingual.jsx';
 import { IconPlus, IconTrash, IconPerson, IconItems } from '../components/icons.jsx';
 
@@ -17,36 +21,45 @@ const TYPE_CARDS = [
   { value: SIMPLIFIED, en: 'Simplified (B2C)', ar: 'مبسطة (B2C)', hintEn: 'Individual or walk-in customer', hintAr: 'عميل فرد أو عميل عابر' },
 ];
 
-const newLine = () => ({ key: crypto.randomUUID(), itemId: '', qty: '1', unitPrice: '', discount: '' });
+const newLine = () => ({ key: crypto.randomUUID(), itemId: '', item: null, qty: '1', unitPrice: '', discount: '' });
 const today = () => new Date().toLocaleDateString('en-CA'); // yyyy-mm-dd, local time
 // a customer or an item in the lists to choose from
-const choice = ({ id, name, nameAr }) => ({ value: id, label: <BiLines en={name} ar={nameAr} /> });
+const choice = (record) => ({ value: record.id, label: <BiLines en={record.name} ar={record.nameAr} />, record });
+
+// when a picker could not load its list
+const PickerError = ({ picker }) =>
+  picker.status === 'error' && (
+    <small className="field-error" role="alert">
+      <Message text={picker.error.message} />{' '}
+      <button type="button" className="inline-retry" onClick={picker.retry}><Bi en="Try again" ar="إعادة المحاولة" /></button>
+    </small>
+  );
 
 export default function NewInvoice() {
   const t = useText();
   const { user } = useAuth();
-  const { customers, items, addInvoice, vatRate } = useDemoData();
+  const { addInvoice, vatRate } = useDemoData();
+  useVat(); // so the page redraws when the platform's VAT rate has arrived
   const navigate = useNavigate();
   const toast = useToast();
   const [type, setType] = useState(STANDARD);
   const [date, setDate] = useState(today);
-  const [customerId, setCustomerId] = useState('');
+  const [customer, setCustomer] = useState(null); // the customer chosen from the picker
   const [lines, setLines] = useState(() => [newLine()]);
   const [notes, setNotes] = useState('');
   const [terms, setTerms] = useState('');
   const [error, setError] = useState('');
+  const simplified = type === SIMPLIFIED;
+  const customerPicker = useCustomerPicker(simplified ? 'individual' : 'business');
+  const itemPicker = useItemPicker();
 
   if (isViewer(user.role) || !user.company?.isProfileComplete) return <Navigate to="/invoices" replace />;
 
-  const simplified = type === SIMPLIFIED;
-  const saved = customers.filter((c) => !c.deleted && c.type === (simplified ? 'B2C' : 'B2B'));
-  const choices = simplified ? [WALK_IN, ...saved] : saved;
-  const customer = choices.find((c) => c.id === customerId);
+  const choices = simplified ? [WALK_IN, ...customerPicker.records] : customerPicker.records;
   const customerHint = customer && [customer.vatNumber, addressOf(customer)].filter(Boolean).join(' · ');
-  const catalog = items.filter((i) => !i.deleted);
 
   const rows = lines.map((line) => {
-    const item = catalog.find((i) => i.id === line.itemId);
+    const item = line.item;
     const [qty, unitPrice, discount] = [line.qty, line.unitPrice, line.discount].map(Number);
     const gross = qty * unitPrice;
     // a discount that is still being typed never takes the line below zero
@@ -95,6 +108,12 @@ export default function NewInvoice() {
         <En><p>Fill in the details and issue the invoice.</p></En>
         <p><Ar>أدخل التفاصيل ثم أصدر الفاتورة.</Ar></p>
       </div>
+      {!DEMO && (
+        <DemoBanner
+          en="Customers and items here are your real, saved ones. Saving and issuing invoices is not available yet, so an invoice created here is a demo invoice and disappears when you reload."
+          ar="العملاء والأصناف هنا هم الذين حفظتهم فعلًا. حفظ الفواتير وإصدارها غير متاح بعد، لذلك تُعد أي فاتورة تنشئها هنا فاتورة تجريبية وتختفي عند إعادة تحميل الصفحة."
+        />
+      )}
 
       <form className="inv-layout" onSubmit={(e) => e.preventDefault()}>
         <div className="inv-main">
@@ -111,7 +130,7 @@ export default function NewInvoice() {
                       checked={type === t.value}
                       onChange={() => {
                         setType(t.value);
-                        setCustomerId('');
+                        setCustomer(null);
                       }}
                     />
                     <strong><Bi en={t.en} ar={t.ar} /></strong>
@@ -131,10 +150,13 @@ export default function NewInvoice() {
                 label="Customer"
                 icon={<IconPerson />}
                 placeholder={<Bi en="Choose a customer" ar="اختر عميلًا" />}
-                value={customerId}
-                onChange={setCustomerId}
+                value={customer?.id ?? ''}
+                onChange={(_id, option) => setCustomer(option.record)}
                 options={choices.map(choice)}
+                current={customer && choice(customer)}
+                onSearch={customerPicker.search}
               />
+              <PickerError picker={customerPicker} />
               {customerHint && <small>{customer.vatNumber && <Bi en="VAT" ar="الرقم الضريبي" />} {customerHint}</small>}
             </div>
           </section>
@@ -166,9 +188,12 @@ export default function NewInvoice() {
                     icon={<IconItems />}
                     placeholder={<Bi en="Choose an item" ar="اختر صنفًا" />}
                     value={r.itemId}
-                    onChange={(itemId) => update(r.key, { itemId, unitPrice: String(catalog.find((i) => i.id === itemId).price) })}
-                    options={catalog.map(choice)}
+                    onChange={(itemId, option) => update(r.key, { itemId, item: option.record, unitPrice: String(option.record.price) })}
+                    options={itemPicker.records.map(choice)}
+                    current={r.item && choice(r.item)}
+                    onSearch={itemPicker.search}
                   />
+                  <PickerError picker={itemPicker} />
                 </div>
                 <label>
                   <span className="inv-cell-label"><Bi en="Qty" ar="الكمية" /></span>
@@ -182,7 +207,7 @@ export default function NewInvoice() {
                   <span className="inv-cell-label"><Bi en="Discount" ar="الخصم" /></span>
                   <input type="number" min="0" step="0.01" aria-label="Discount" placeholder="0.00" value={r.discount} onChange={(e) => update(r.key, { discount: e.target.value })} />
                 </label>
-                <span className="inv-vat">{r.item ? `${vatRate(r.item.vatCategory) * 100}%` : '—'}</span>
+                <span className="inv-vat">{r.item ? `${round(vatRate(r.item.vatCategory) * 100)}%` : '—'}</span>
                 <strong className="inv-total">{money(r.total)}</strong>
                 <button
                   type="button"

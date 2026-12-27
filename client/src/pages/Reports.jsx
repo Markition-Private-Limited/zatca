@@ -1,5 +1,6 @@
 import { useText } from '../context/LanguageContext.jsx';
 import { useMemo, useState } from 'react';
+import { SampleDataNotice } from '../components/RecordStates.jsx';
 import { useDemoData } from '../context/DemoDataContext.jsx';
 import { dayOf, salesTotals } from '../invoicing.js';
 import StatusBadge from '../components/StatusBadge.jsx';
@@ -31,6 +32,10 @@ export default function Reports() {
 
   return (
     <div className="content wide-content reports">
+      <SampleDataNotice
+        en="The figures in these reports are sample data, not your company’s."
+        ar="الأرقام في هذه التقارير بيانات تجريبية وليست أرقام شركتك."
+      />
       <PageTitle
         eyebrow={{ en: 'Workspace', ar: 'مساحة العمل' }}
         en="Reports"

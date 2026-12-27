@@ -2,6 +2,7 @@ import { useText } from '../context/LanguageContext.jsx';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
+import { SampleDataNotice } from '../components/RecordStates.jsx';
 import { useDemoData, INVOICE_STATUSES, INVOICE_TYPES } from '../context/DemoDataContext.jsx';
 import { isViewer } from '../access.js';
 import { dayOf, isThisMonth, issueDate, money, salesTotals } from '../invoicing.js';
@@ -45,7 +46,6 @@ export default function Invoices() {
   const [type, setType] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
-  const [showVoid, setShowVoid] = useState(false);
   const navigate = useNavigate();
   const toast = useToast();
 
@@ -60,8 +60,6 @@ export default function Invoices() {
   const month = salesTotals(scoped.filter(isThisMonth));
 
   const filtered = scoped.filter((inv) => {
-    // void documents stay hidden until they are asked for, here or with the status filter
-    if (inv.status === 'Cancelled' && !showVoid && status !== 'Cancelled') return false;
     // a renamed customer is found by the new name too, or their invoice history would come up empty
     const renamed = customers.find((c) => c.id === inv.customer.id)?.name;
     const text = [inv.number, inv.customer.name, inv.customer.nameAr, renamed].join(' ').toLowerCase();
@@ -76,6 +74,10 @@ export default function Invoices() {
 
   return (
     <div className="content wide-content">
+      <SampleDataNotice
+        en="The invoices on this page are sample data, not your company’s records. Real invoicing is not available yet."
+        ar="الفواتير في هذه الصفحة بيانات تجريبية وليست سجلات شركتك. إصدار الفواتير الحقيقية غير متاح بعد."
+      />
       <div className="dash-header items-header">
         <PageTitle
           en="Invoices"
@@ -167,10 +169,7 @@ export default function Invoices() {
           </div>
         </div>
         <div className="filter-foot">
-          <label>
-            <input type="checkbox" checked={showVoid} onChange={(e) => setShowVoid(e.target.checked)} />
-            <Bi en="Show void" ar="عرض الملغاة" />
-          </label>
+          <span />
           <button
             type="button"
             onClick={() => toast({ info: true, en: "Export to Excel isn't available yet", ar: 'التصدير إلى Excel غير متاح بعد' })}

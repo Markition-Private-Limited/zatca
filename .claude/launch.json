@@ -8,6 +8,12 @@
       "port": 5173
     },
     {
+      "name": "zatca-client-real",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "client", "run", "dev:real"],
+      "port": 5174
+    },
+    {
       "name": "zatca-server",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["--prefix", "server", "run", "dev"],

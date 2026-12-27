@@ -21,6 +21,7 @@ function getTransporter() {
         console.log('To:', opts.to);
         console.log('Subject:', opts.subject);
         console.log(opts.text || opts.html);
+        for (const a of opts.attachments || []) console.log('Attachment:', a.filename, `(${a.content?.length ?? 0} bytes)`);
         console.log('---------------------------');
       },
     };
@@ -29,9 +30,9 @@ function getTransporter() {
   return transporter;
 }
 
-export async function sendEmail({ to, subject, text, html }) {
+export async function sendEmail({ to, subject, text, html, attachments }) {
   const t = getTransporter();
-  await t.sendMail({ from: process.env.EMAIL_FROM, to, subject, text, html });
+  await t.sendMail({ from: process.env.EMAIL_FROM, to, subject, text, html, attachments });
 }
 
 export async function sendAccountLockedEmail(ownerEmail, lockedUserEmail) {

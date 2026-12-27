@@ -27,6 +27,9 @@ const companySchema = new mongoose.Schema(
     vatNumber: { type: String, trim: true, default: '' },
     crNumber: { type: String, trim: true, default: '' },
     address: { type: addressSchema, default: () => ({}) },
+    // the logo shown on PDFs: PNG or JPG under 2 MB, kept in the database (not loaded unless asked for)
+    logo: { type: { data: Buffer, contentType: String }, select: false },
+    logoUpdatedAt: { type: Date },
     trialStartedAt: { type: Date, default: Date.now },
     trialEndsAt: { type: Date, required: true },
   },
