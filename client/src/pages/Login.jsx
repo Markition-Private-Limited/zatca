@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
-import DevSwitcher from '../components/DevSwitcher.jsx';
 import { Ar, Bi, BiLines, Message, Title } from '../components/Bilingual.jsx';
 
 export default function Login() {
@@ -31,7 +30,6 @@ export default function Login() {
 
   return (
     <div className="auth-shell">
-      <DevSwitcher />
       <div className="auth-card">
         <div className="brand">
           <div className="brand-mark">Z</div>

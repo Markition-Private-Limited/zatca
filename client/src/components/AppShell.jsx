@@ -7,7 +7,6 @@ import { useLang } from '../context/LanguageContext.jsx';
 import { cascadeIn, moveHighlight } from '../pageMotion.js';
 import { Bi, BiLines, ROLE_LABELS } from './Bilingual.jsx';
 import LanguagePicker from './LanguagePicker.jsx';
-import DevSwitcher from './DevSwitcher.jsx';
 import {
   IconDashboard,
   IconInvoices,
@@ -185,7 +184,6 @@ export default function AppShell({ children, en, ar }) {
             <strong><Bi en={en} ar={ar} /></strong>
           </span>
           <div className="topbar-spacer" />
-          <DevSwitcher />
           {user.company?.isTestCompany && <span className="badge test-badge"><Bi en="Test company" ar="شركة اختبار" /></span>}
           <LanguagePicker />
           {user.role === 'viewer' && <span className="badge"><Bi en="Read-only" ar="للقراءة فقط" /></span>}

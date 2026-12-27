@@ -37,10 +37,7 @@ npm run dev
 One command, same URL (**http://localhost:5000**). It starts the app with its own local database (data in `.dev-data`,
 port 27018, separate from the database in `MONGO_URI`; it only needs the `mongod` program installed, not a running
 MongoDB), opens straight on the Dashboard already signed in as the owner of a clearly marked **TEST COMPANY**
-(complete seller details, three customers, four items), and adds a **DEV** tag with a reset button in the top bar. It always signs in as the owner:
-
-- **Reset test data**: puts the test company back to its starting state (invoices, numbering, customers, items).
-  It touches nothing outside the test company.
+(complete seller details, three customers, four items). It always signs in as the owner (no role switcher). To start over from the test company's starting state, delete the `.dev-data` folder while the app is stopped.
 
 These tools exist only when started with `npm run dev`, only outside `NODE_ENV=production`, and only for requests from
 this computer. With `npm start` (or on a deployed server) the sign-in page is back and the dev endpoints answer 403.
