@@ -21,8 +21,6 @@ function isCompleteAddress(address) {
 
 const companySchema = new mongoose.Schema(
   {
-    // true only for the development test company (see dev/devMode.js); never set for a real sign-up
-    isTestCompany: { type: Boolean, default: false },
     ownerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     legalNameEn: { type: String, trim: true, default: '' },
     legalNameAr: { type: String, trim: true, default: '' },

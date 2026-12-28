@@ -19,7 +19,7 @@ export const DEFAULT_STANDARD_RATE_PERCENT = 15;
 // typo in the official Arabic text of VATEX-SA-34-5 is corrected ("القيامة" is printed there, meaning
 // "resurrection", for "القيمة" in "ضريبة القيمة المضافة").
 // The document's code "VATEX-SA-OOS" belongs to category O (outside the scope of VAT), which is not one of our
-// three categories, so it is not listed.
+// three categories, so it is not listed. Keep this list in step with client/src/demo.js.
 export const EXEMPTION_REASONS = Object.freeze([
   { code: 'VATEX-SA-29', category: VAT_CATEGORIES.EXEMPT, en: 'Financial services mentioned in Article 29 of the VAT Regulations', ar: 'الخدمات المالية' },
   { code: 'VATEX-SA-29-7', category: VAT_CATEGORIES.EXEMPT, en: 'Life insurance services mentioned in Article 29 of the VAT Regulations', ar: 'عقد تأمين على الحياة' },

@@ -1,10 +1,13 @@
 import { useText } from '../context/LanguageContext.jsx';
 import { useEffect, useState } from 'react';
 import { api, files } from '../api/client.js';
+import { DEMO } from '../demo.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { isViewer } from '../access.js';
 import { Bi, BiLines, Message, PageTitle } from '../components/Bilingual.jsx';
 import { useToast } from '../components/Toast.jsx';
+
+const LAYOUT_OPTIONS = { Standard: 'قياسي', Compact: 'مضغوط', Branded: 'بهوية الشركة' };
 
 const emptyAddress = {
   buildingNumber: '',
@@ -33,8 +36,11 @@ export default function CompanySetup() {
   const [success, setSuccess] = useState(null);
   const [loading, setLoading] = useState(false);
 
-  // The logo is saved on the server and printed on the PDFs.
+  // The invoice layout preference is still a stub. The logo is real on a signed-in account: saved on the server and
+  // printed on the PDFs. (The demo site has no server, so there it only previews.)
   const toast = useToast();
+  const [logoPreview, setLogoPreview] = useState(null);
+  const [layout, setLayout] = useState('Standard');
   const [logoError, setLogoError] = useState('');
   const [logoBusy, setLogoBusy] = useState(false);
   const isOwner = user.role === 'owner';
@@ -45,6 +51,12 @@ export default function CompanySetup() {
     input.value = '';
     if (!file) return;
     setLogoError('');
+    if (DEMO) {
+      const reader = new FileReader();
+      reader.onload = () => setLogoPreview(reader.result);
+      reader.readAsDataURL(file);
+      return;
+    }
     if (!['image/png', 'image/jpeg'].includes(file.type)) return setLogoError('The logo must be a PNG or JPG image.');
     if (file.size > 2 * 1024 * 1024) return setLogoError('The logo must be smaller than 2 MB.');
     setLogoBusy(true);
@@ -214,33 +226,46 @@ export default function CompanySetup() {
       </div>
 
       <div className="card">
-        <h3><Bi en="Branding" ar="الهوية البصرية" /></h3>
+        <h3><Bi en="Branding & invoice layout" ar="الهوية البصرية وتخطيط الفاتورة" /></h3>
         <p style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 0, marginBottom: 4 }}>
-          <BiLines en="The logo is printed on your invoice PDFs." ar="يُطبع الشعار على ملفات PDF للفواتير." />
+          <BiLines
+            en={DEMO ? "Preview only — logo and layout preference aren't saved on this demo." : 'The logo is printed on your invoice PDFs. The layout preference is not saved yet.'}
+            ar={DEMO ? 'للمعاينة فقط — لا يُحفظ الشعار ولا التخطيط المفضل في هذا العرض التجريبي.' : 'يُطبع الشعار على ملفات PDF للفواتير. حفظ التخطيط المفضل غير متاح بعد.'}
+          />
         </p>
         <fieldset disabled={readOnly} style={{ border: 'none', margin: 0, padding: 0 }}>
           <div className="row">
             <div>
               <label><Bi en="Company logo" ar="شعار الشركة" /></label>
-              {isOwner && (
-                <input type="file" accept="image/png,image/jpeg" disabled={logoBusy} onChange={onLogoChange} />
+              {(DEMO || isOwner) && (
+                <input type="file" accept={DEMO ? 'image/*' : 'image/png,image/jpeg'} disabled={logoBusy} onChange={onLogoChange} />
               )}
-              <small className="logo-hint"><Bi en="PNG or JPG, under 2 MB" ar="PNG أو JPG، أقل من 2 ميجابايت" /></small>
+              {!DEMO && <small className="logo-hint"><Bi en="PNG or JPG, under 2 MB" ar="PNG أو JPG، أقل من 2 ميجابايت" /></small>}
               {logoError && <small className="field-error" role="alert"><Message text={logoError} /></small>}
-              {status?.hasLogo && (
+              {(DEMO ? logoPreview : status?.hasLogo) && (
                 <div className="logo-current">
                   <img
-                    src={files.logo(status.logoUpdatedAt)}
+                    src={DEMO ? logoPreview : files.logo(status.logoUpdatedAt)}
                     alt={t('Company logo', 'شعار الشركة')}
                     style={{ marginTop: 10, maxHeight: 60, maxWidth: 200, borderRadius: 8, border: '0.8px solid var(--border)' }}
                   />
-                  {isOwner && (
+                  {!DEMO && isOwner && (
                     <button type="button" className="secondary" disabled={logoBusy} onClick={removeLogo}>
                       <Bi en="Remove logo" ar="إزالة الشعار" />
                     </button>
                   )}
                 </div>
               )}
+            </div>
+            <div>
+              <label><Bi en="Invoice layout preference" ar="التخطيط المفضل للفاتورة" /></label>
+              <select value={layout} onChange={(e) => setLayout(e.target.value)}>
+                {Object.entries(LAYOUT_OPTIONS).map(([en, ar]) => (
+                  <option key={en} value={en}>
+                    {t(en, ar)}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
         </fieldset>

@@ -979,6 +979,7 @@ td {
 .recent-more { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--text-muted); cursor: pointer; }
 .recent-more:hover { background: #f2edf9; }
 
+.prototype-note { margin: 20px 0 0; font-size: 12px; color: var(--text-muted); }
 
 @media (max-width: 1023px) { .recent-card .col-date { display: none; } }
 @media (max-width: 767px) { .recent-card .col-type, .recent-card .col-actions { display: none; } }
@@ -1097,6 +1098,7 @@ td {
 .doc-lines > p { margin: 0; padding: 4px 20px 16px; font-size: 12px; color: var(--text-muted); }
 .card.doc-notes { margin-top: 16px; }
 
+.void-text p { margin: 0 0 8px; font-size: 14px; line-height: 1.5; color: var(--text-muted); }
 
 @media (max-width: 1100px) {
   .doc-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1496,7 +1498,7 @@ html[dir='rtl'] :is(.num, .col-amount, .inv-total) { text-align: left; }
 @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
 
 .field-error, .item-form small.field-error, .customer-form small.field-error { color: var(--error-text); font-size: 13px; font-weight: 500; line-height: 1.4; }
-.field-error .ar { line-height: 1.5; }
+.field-error .ar, .demo-banner .ar { line-height: 1.5; }
 .item-form small { font-size: 13px; font-weight: 400; color: var(--text-muted); }
 .item-form input.invalid, .item-form textarea.invalid { border-color: var(--error-text); background: #fffafa; }
 .item-form input.invalid:focus-visible, .item-form textarea.invalid:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--error-bg); }
@@ -1507,6 +1509,8 @@ html[dir='rtl'] :is(.num, .col-amount, .inv-total) { text-align: left; }
 .inactive-pill { display: inline-block; margin-top: 4px; padding: 1px 8px; border: 0.8px solid #dcd6e7; border-radius: 999px; background: #f1eff5; color: var(--text-muted); font-size: 12px; font-weight: 600; white-space: nowrap; }
 .items-card tr.inactive td:not(:last-child) { opacity: 0.6; }
 
+.demo-banner { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-top: 16px; padding: 10px 14px; border: 0.8px solid #ecd48a; border-radius: var(--radius-sm); background: #fff8e1; color: #6b4e00; font-size: 13px; }
+.demo-banner strong { white-space: nowrap; }
 
 .confirm-name { margin: 0 0 8px; font-size: 15px; font-weight: 600; }
 .confirm-text { margin: 0 0 16px; font-size: 14px; color: var(--text-muted); }
@@ -1589,7 +1593,7 @@ a.button-link.whatsapp:hover { background: #17803f; }
 .modal p.muted { font-size: 13.5px; font-weight: 400; line-height: 1.5; }
 .note-name .sub { display: block; }
 
-/* the invoice list has many filters: lay them out on a grid so none overlaps another */
+/* the real invoice list has more filters than the demo's: lay them out on a grid so none overlaps another */
 .filters.filters-wide { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
 .filters.filters-wide > * { flex: none; min-width: 0; }
 .filters.filters-wide > :first-child { grid-column: span 2; }
@@ -1600,5 +1604,4 @@ a.button-link.whatsapp:hover { background: #17803f; }
   .filters.filters-wide > .filter-dates { grid-template-columns: minmax(0, 1fr); }
 }
 
-
-.topbar .badge.test-badge { background: #fdecea; color: #b3261e; border: 0.8px solid #e0a29d; font-weight: 700; }
+.badge.demo-badge { background: #fff4d6; color: #7a5200; border: 0.8px solid #f0d58a; font-weight: 700; }

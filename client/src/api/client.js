@@ -1,3 +1,4 @@
+import { DEMO, demoApi } from '../demo.js';
 
 const BASE = '/api';
 
@@ -55,10 +56,6 @@ export const api = {
   login: (body) => request('/auth/login', { method: 'POST', body }),
   logout: () => request('/auth/logout', { method: 'POST' }),
   me: () => request('/auth/me'),
-
-  // development mode only: the server answers "off" (and refuses the rest) everywhere else
-  devStatus: () => request('/dev/status'),
-  devLogin: () => request('/dev/login', { method: 'POST', body: {} }),
   forgotPassword: (body) => request('/auth/forgot-password', { method: 'POST', body }),
   resetPassword: (body) => request('/auth/reset-password', { method: 'POST', body }),
 
@@ -106,4 +103,5 @@ export const api = {
   uploadLogo,
   deleteLogo: () => request('/company/logo', { method: 'DELETE' }),
 
+  ...(DEMO ? demoApi : {}),
 };

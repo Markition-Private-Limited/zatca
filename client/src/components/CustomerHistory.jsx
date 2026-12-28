@@ -1,4 +1,4 @@
-// A customer's real documents, newest first, with a link to each.
+// A customer's real documents, newest first, with a link to each. (The demo site keeps its own button instead.)
 import { Link } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { useLoad } from '../data/useLoad.js';

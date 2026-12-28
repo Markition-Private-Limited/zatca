@@ -1,6 +1,7 @@
 import { useText } from '../context/LanguageContext.jsx';
 import { useState } from 'react';
 import { useAuth } from '../context/AuthContext.jsx';
+import { DEMO } from '../demo.js';
 import { useItems } from '../data/records.js';
 import { useVat } from '../context/VatContext.jsx';
 import { isViewer } from '../access.js';
@@ -215,6 +216,11 @@ export default function Items() {
             <div className="empty-state"><Bi en="No items match your search." ar="لا توجد أصناف مطابقة." /></div>
           )}
         </section>
+      )}
+      {DEMO && (
+        <p className="prototype-note">
+          <BiLines en="Sample data and changes are only kept for this session." ar="هذه بيانات تجريبية، ولا تُحفظ التغييرات إلا خلال هذه الجلسة." />
+        </p>
       )}
 
       {editing && vat && (

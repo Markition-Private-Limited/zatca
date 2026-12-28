@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigationType } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { NAV_SECTIONS } from '../access.js';
+import { DEMO } from '../demo.js';
 import { useLang } from '../context/LanguageContext.jsx';
 import { cascadeIn, moveHighlight } from '../pageMotion.js';
 import { Bi, BiLines, ROLE_LABELS } from './Bilingual.jsx';
@@ -184,8 +185,8 @@ export default function AppShell({ children, en, ar }) {
             <strong><Bi en={en} ar={ar} /></strong>
           </span>
           <div className="topbar-spacer" />
-          {user.company?.isTestCompany && <span className="badge test-badge"><Bi en="Test company" ar="شركة اختبار" /></span>}
           <LanguagePicker />
+          {DEMO && <span className="badge demo-badge"><Bi en="Demo" ar="عرض تجريبي" /></span>}
           {user.role === 'viewer' && <span className="badge"><Bi en="Read-only" ar="للقراءة فقط" /></span>}
           <span className="badge">
             {user.company?.isTrialActive ? <Bi en="Trial active" ar="الفترة التجريبية سارية" /> : <Bi en="Trial ended" ar="انتهت الفترة التجريبية" />}

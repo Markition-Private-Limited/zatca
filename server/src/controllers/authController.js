@@ -10,14 +10,14 @@ const LOCKOUT_MINUTES = Number(process.env.LOCKOUT_MINUTES) || 15;
 const TRIAL_PERIOD_DAYS = Number(process.env.TRIAL_PERIOD_DAYS) || 10;
 const RESET_TOKEN_MINUTES = 30;
 
-export const COOKIE_OPTIONS = {
+const COOKIE_OPTIONS = {
   httpOnly: true,
   sameSite: 'lax',
   secure: process.env.NODE_ENV === 'production',
   maxAge: 7 * 24 * 60 * 60 * 1000,
 };
 
-export function userPublicShape(user, company) {
+function userPublicShape(user, company) {
   return {
     id: user._id,
     email: user.email,
@@ -35,7 +35,6 @@ export function userPublicShape(user, company) {
           trialEndsAt: company.trialEndsAt,
           isTrialActive: company.isTrialActive(),
           isProfileComplete: company.isProfileComplete(),
-          isTestCompany: Boolean(company.isTestCompany),
         }
       : null,
   };

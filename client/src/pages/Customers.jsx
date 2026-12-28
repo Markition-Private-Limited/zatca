@@ -1,6 +1,8 @@
 import { useText } from '../context/LanguageContext.jsx';
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
+import { DEMO } from '../demo.js';
 import { useCustomers } from '../data/records.js';
 import { isViewer } from '../access.js';
 import CustomerModal from '../components/CustomerModal.jsx';
@@ -10,7 +12,7 @@ import Modal from '../components/Modal.jsx';
 import { ConfirmDelete, EmptyState, ErrorState, LoadingState } from '../components/RecordStates.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { Bi, BiLines, CUSTOMER_KINDS, Message, PageTitle, Name } from '../components/Bilingual.jsx';
-import { IconPlus, IconSearch, IconEye, IconPencil, IconTrash, IconRestore, IconBan } from '../components/icons.jsx';
+import { IconPlus, IconSearch, IconEye, IconPencil, IconTrash, IconRestore, IconBan, IconInvoices } from '../components/icons.jsx';
 
 const TYPE_FILTERS = [['', { en: 'All', ar: 'الكل' }], ...Object.entries(CUSTOMER_KINDS)];
 const NOUN = { en: 'customers', ar: 'العملاء' };
@@ -26,6 +28,7 @@ export default function Customers() {
   const { user } = useAuth();
   const store = useCustomers();
   const toast = useToast();
+  const navigate = useNavigate();
   const [editing, setEditing] = useState(null); // 'new' or the customer being edited
   const [viewing, setViewing] = useState(null);
   const [deleting, setDeleting] = useState(null);
@@ -217,6 +220,11 @@ export default function Customers() {
           )}
         </section>
       )}
+      {DEMO && (
+        <p className="prototype-note">
+          <BiLines en="Sample data and changes are only kept for this session." ar="هذه بيانات تجريبية، ولا تُحفظ التغييرات إلا خلال هذه الجلسة." />
+        </p>
+      )}
 
       {viewing && (
         <Modal title={namesOf(viewing).en} titleAr={namesOf(viewing).ar || namesOf(viewing).en} onClose={() => setViewing(null)}>
@@ -229,7 +237,15 @@ export default function Customers() {
               ['Email', 'البريد الإلكتروني', viewing.email],
             ]}
           />
-          <CustomerHistory customerId={viewing.id} />
+          {DEMO ? (
+            <div className="modal-actions">
+              <button type="button" onClick={() => navigate(`/invoices?q=${encodeURIComponent(namesOf(viewing).en)}`)}>
+                <IconInvoices /> <Bi en="Invoice history" ar="سجل الفواتير" />
+              </button>
+            </div>
+          ) : (
+            <CustomerHistory customerId={viewing.id} />
+          )}
         </Modal>
       )}
       {editing && (
