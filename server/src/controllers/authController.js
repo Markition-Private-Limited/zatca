@@ -1,7 +1,7 @@
 import { User } from '../models/User.js';
 import { Company } from '../models/Company.js';
 import { ROLES } from '../constants/roles.js';
-import { isValidEmail, isNonEmptyString } from '../utils/validators.js';
+import { isValidEmail, isNonEmptyString, normalizeMobile, passwordProblem, appUrl } from '../utils/validators.js';
 import { signAuthToken, generateOpaqueToken, hashToken } from '../utils/tokens.js';
 import { sendAccountLockedEmail, sendPasswordResetEmail } from '../utils/email.js';
 
@@ -42,14 +42,19 @@ export function userPublicShape(user, company) {
 }
 
 export async function signup(req, res) {
-  const { email, mobile, password } = req.body || {};
+  const body = req.body || {};
+  const email = typeof body.email === 'string' ? body.email.trim() : '';
+  const mobile = normalizeMobile(body.mobile);
+  const password = body.password;
 
-  if (!isValidEmail(email) || !isNonEmptyString(password) || !isNonEmptyString(mobile)) {
-    return res.status(400).json({ error: 'Email, mobile number and password are required.' });
-  }
-  if (password.length < 8) {
-    return res.status(400).json({ error: 'Password must be at least 8 characters.' });
-  }
+  const fields = {};
+  if (!email) fields.email = 'Enter your email address.';
+  else if (!isValidEmail(email) || email.length > 254) fields.email = 'Enter a valid email address.';
+  if (!isNonEmptyString(body.mobile)) fields.mobile = 'Enter your mobile number.';
+  else if (!mobile) fields.mobile = 'Enter a valid mobile number.';
+  const problem = passwordProblem(password);
+  if (problem) fields.password = problem;
+  if (Object.keys(fields).length) return res.status(400).json({ error: 'Please correct the highlighted fields.', fields });
 
   const existing = await User.findOne({ email: email.toLowerCase() });
   if (existing) {
@@ -160,7 +165,7 @@ export async function forgotPassword(req, res) {
     user.resetPasswordExpires = new Date(Date.now() + RESET_TOKEN_MINUTES * 60 * 1000);
     await user.save();
 
-    const resetUrl = `${process.env.CLIENT_URL}/reset-password?token=${raw}&email=${encodeURIComponent(user.email)}`;
+    const resetUrl = `${appUrl()}/reset-password?token=${raw}&email=${encodeURIComponent(user.email)}`;
     await sendPasswordResetEmail(user.email, resetUrl).catch(() => {});
   }
 
@@ -172,9 +177,8 @@ export async function resetPassword(req, res) {
   if (!isValidEmail(email) || !isNonEmptyString(token) || !isNonEmptyString(password)) {
     return res.status(400).json({ error: 'Email, token and new password are required.' });
   }
-  if (password.length < 8) {
-    return res.status(400).json({ error: 'Password must be at least 8 characters.' });
-  }
+  const problem = passwordProblem(password);
+  if (problem) return res.status(400).json({ error: problem, fields: { password: problem } });
 
   const tokenHash = hashToken(token);
   const user = await User.findOne({

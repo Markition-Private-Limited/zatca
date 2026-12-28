@@ -225,6 +225,7 @@ export default function Invoices() {
                     <th><Bi en="Type" ar="النوع" /></th>
                     <th><Bi en="Customer" ar="العميل" /></th>
                     <th><Bi en="Date" ar="التاريخ" /></th>
+                    {user.role !== 'cashier' && <th><Bi en="Created by" ar="أنشأها" /></th>}
                     <th className="num"><Bi en="Total" ar="الإجمالي" /></th>
                     <th><Bi en="Status" ar="الحالة" /></th>
                     <th aria-label="Actions" />
@@ -247,6 +248,7 @@ export default function Invoices() {
                         )}
                       </td>
                       <td className="muted">{inv.status === 'draft' ? '—' : riyadhDate(inv.date)}</td>
+                      {user.role !== 'cashier' && <td className="muted" dir="ltr">{inv.createdByEmail || '—'}</td>}
                       <td className="num strong">{inv.docType === 'credit_note' ? '−' : ''}{sar(inv.grandTotal)}</td>
                       <td><StatusBadge status={STATUS_KEY[inv.status]} /></td>
                       <td>

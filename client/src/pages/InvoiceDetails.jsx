@@ -197,6 +197,7 @@ function Document({ inv, reload }) {
               ['Number', 'الرقم', !draft && inv.number],
               ['Type', 'النوع', <Bi {...label} />],
               [draft ? 'Created' : 'Issued', draft ? 'تاريخ الإنشاء' : 'تاريخ الإصدار', riyadhDate(draft ? inv.createdAt : inv.issuedAt, true)],
+              ['Created by', 'أنشأها', inv.createdByEmail && <bdi>{inv.createdByEmail}</bdi>],
               ['Reference', 'المرجع', inv.reference],
               ...(isNote
                 ? [

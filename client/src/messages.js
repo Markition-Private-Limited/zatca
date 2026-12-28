@@ -38,6 +38,12 @@ const MESSAGES_AR = {
   'You cannot remove yourself.': 'لا يمكنك إزالة نفسك.',
 
   // customers
+  'Enter your email address.': 'أدخل بريدك الإلكتروني.',
+  'Enter a valid email address.': 'أدخل بريدًا إلكترونيًا صحيحًا.',
+  'Enter your mobile number.': 'أدخل رقم جوالك.',
+  'Enter a valid mobile number.': 'أدخل رقم جوال صحيحًا.',
+  'Password must be at most 72 characters.': 'يجب ألا تزيد كلمة المرور عن 72 حرفًا.',
+  'Password must contain at least one letter and one number.': 'يجب أن تحتوي كلمة المرور على حرف ورقم على الأقل.',
   'Please correct the highlighted fields.': 'يرجى تصحيح الحقول المحددة.',
   'Customer not found.': 'لم يتم العثور على العميل.',
   'Choose business or individual.': 'اختر منشأة أو فردًا.',

@@ -29,6 +29,13 @@ export default function CompanySetup() {
     address: emptyAddress,
   });
   const [status, setStatus] = useState(null);
+  const [vatTouched, setVatTouched] = useState(false);
+  const v = form.vatNumber;
+  const vatProblem = /^3\d{13}3$/.test(v) ? null
+    : !v ? { en: 'Enter your 15-digit VAT number.', ar: 'أدخل الرقم الضريبي المكوّن من 15 رقمًا.' }
+    : v[0] !== '3' ? { en: 'A VAT number starts with 3.', ar: 'الرقم الضريبي يبدأ بالرقم 3.' }
+    : v.length < 15 ? { en: `Too short: ${v.length} of 15 digits.`, ar: `الرقم قصير: ${v.length} من 15 رقمًا.` }
+    : { en: 'A VAT number ends with 3.', ar: 'الرقم الضريبي ينتهي بالرقم 3.' };
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -94,6 +101,8 @@ export default function CompanySetup() {
     e.preventDefault();
     setError('');
     setSuccess(null);
+    setVatTouched(true);
+    if (vatProblem) { document.querySelector('input[name=vatNumber]')?.focus(); return; }
     setLoading(true);
     try {
       const { company } = await api.updateCompany(form);
@@ -156,9 +165,23 @@ export default function CompanySetup() {
           <div className="row">
             <div>
               <label><Bi en="VAT number" ar="الرقم الضريبي" /></label>
-              <input name="vatNumber" value={form.vatNumber} onChange={onField} required pattern="3\d{13}3" />
-              <p style={{ fontSize: 12, color: 'var(--text-faint)', marginTop: 6 }}>
-                <BiLines en="Exactly 15 digits, starting and ending with 3." ar="15 رقمًا بالضبط، يبدأ وينتهي بالرقم 3." />
+              <input
+                name="vatNumber"
+                inputMode="numeric"
+                autoComplete="off"
+                maxLength={15}
+                value={form.vatNumber}
+                onChange={(e) => setForm({ ...form, vatNumber: e.target.value.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, '').slice(0, 15) })}
+                onBlur={() => setVatTouched(true)}
+                required
+                className={vatProblem && (vatTouched || form.vatNumber.length === 15) ? 'invalid' : ''}
+                aria-invalid={vatProblem && (vatTouched || form.vatNumber.length === 15) ? true : undefined}
+                aria-describedby="vat-help"
+              />
+              <p id="vat-help" className={vatProblem && (vatTouched || form.vatNumber.length === 15) ? 'field-error' : ''} style={vatProblem && (vatTouched || form.vatNumber.length === 15) ? { marginTop: 6 } : { fontSize: 12, color: 'var(--text-faint)', marginTop: 6 }}>
+                {vatProblem && (vatTouched || form.vatNumber.length === 15)
+                  ? <BiLines en={vatProblem.en} ar={vatProblem.ar} />
+                  : <BiLines en={`Exactly 15 digits, starting and ending with 3. (${form.vatNumber.length}/15)`} ar={`15 رقمًا بالضبط، يبدأ وينتهي بالرقم 3. (${form.vatNumber.length}/15)`} />}
               </p>
             </div>
             <div>

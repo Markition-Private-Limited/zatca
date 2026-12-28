@@ -1602,3 +1602,39 @@ a.button-link.whatsapp:hover { background: #17803f; }
 
 
 .topbar .badge.test-badge { background: #fdecea; color: #b3261e; border: 0.8px solid #e0a29d; font-weight: 700; }
+
+/* sign-up: phone picker, password field, field errors */
+.auth-card small.field-error { display: block; margin-top: 6px; }
+.auth-card input.invalid { border-color: var(--error-text); background: #fffafa; }
+.auth-card input.invalid:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--error-bg); }
+.phone-field { display: flex; align-items: stretch; gap: 8px; margin-top: 6px; }
+.phone-field .period { flex: 0 0 auto; width: 128px; }
+.phone-field input { margin-top: 0; flex: 1; min-width: 0; }
+.phone-field .period-list { width: max(100%, 300px); max-height: 280px; overflow-y: auto; }
+.phone-field button.period-trigger { display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%; height: 100%; min-height: 40px; margin: 0; padding: 0 10px; border: 0.8px solid var(--input-border); border-radius: var(--radius-sm); background: white; color: var(--text); font-size: 14px; font-weight: 500; white-space: nowrap; }
+.phone-field button.period-trigger:hover:not(:disabled), .phone-field button.period-trigger[aria-expanded='true'] { background: #f6f2ff; }
+.phone-field.invalid button.period-trigger { border-color: var(--error-text); }
+.password-field { position: relative; margin-top: 6px; }
+.password-field input { margin-top: 0; padding-inline-end: 44px; }
+.password-field button.password-toggle { position: absolute; top: 0; inset-inline-end: 0; width: 42px; height: 100%; margin: 0; padding: 0; display: grid; place-items: center; background: none; color: var(--text-muted); border-radius: var(--radius-sm); }
+.password-field button.password-toggle:hover:not(:disabled) { background: #f6f2ff; color: var(--purple); }
+.password-field button.password-toggle svg { width: 18px; height: 18px; }
+.password-field button.password-toggle { position: absolute; }
+.password-strike { position: absolute; width: 20px; height: 2px; background: currentColor; transform: rotate(-45deg); border-radius: 1px; }
+.password-rules { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 12.5px; color: var(--text-muted); }
+.password-rules li.met { color: #17633f; }
+.password-rules li.unmet { color: var(--error-text); }
+.flag { width: 22px; height: 15px; flex: 0 0 auto; border-radius: 2px; box-shadow: 0 0 0 0.8px rgba(0, 0, 0, 0.12); }
+.country-option, .country-short { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.country-option .country-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.country-option .country-dial { color: var(--text-muted); font-size: 13px; }
+.phone-field .period { width: 124px; }
+.phone-field .period-list li { gap: 8px; }
+.phone-field .period-trigger svg.flag { width: 22px; height: 15px; }
+
+.settings input.invalid { border-color: var(--error-text); background: #fffafa; }
+.settings input.invalid:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--error-bg); }
+
+/* buttons with a plus icon outside the dashboard header (empty states): icon and text on one centred line */
+button.new-invoice { display: inline-flex; align-items: center; justify-content: center; gap: 8px; line-height: 20px; }
+button.new-invoice svg { width: 18px; height: 18px; flex: 0 0 auto; }

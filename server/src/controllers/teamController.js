@@ -1,7 +1,7 @@
 import { User } from '../models/User.js';
 import { Invite } from '../models/Invite.js';
 import { ALL_ROLES, ROLES } from '../constants/roles.js';
-import { isValidEmail, isNonEmptyString } from '../utils/validators.js';
+import { isValidEmail, isNonEmptyString, normalizeMobile, passwordProblem, appUrl } from '../utils/validators.js';
 import { generateOpaqueToken, hashToken, signAuthToken } from '../utils/tokens.js';
 import { sendInviteEmail } from '../utils/email.js';
 
@@ -44,7 +44,7 @@ export async function inviteTeammate(req, res) {
     expiresAt: new Date(Date.now() + INVITE_EXPIRY_DAYS * 24 * 60 * 60 * 1000),
   });
 
-  const acceptUrl = `${process.env.CLIENT_URL}/accept-invite?token=${raw}&email=${encodeURIComponent(email)}`;
+  const acceptUrl = `${appUrl()}/accept-invite?token=${raw}&email=${encodeURIComponent(email)}`;
   await sendInviteEmail(email, acceptUrl, role).catch(() => {});
 
   return res.status(201).json({ invite: { id: invite._id, email: invite.email, role: invite.role } });
@@ -56,9 +56,12 @@ export async function acceptInvite(req, res) {
   if (!isValidEmail(email) || !isNonEmptyString(token) || !isNonEmptyString(password)) {
     return res.status(400).json({ error: 'Email, token and password are required.' });
   }
-  if (password.length < 8) {
-    return res.status(400).json({ error: 'Password must be at least 8 characters.' });
-  }
+  const fields = {};
+  const phone = normalizeMobile(mobile);
+  if (!phone) fields.mobile = isNonEmptyString(mobile) ? 'Enter a valid mobile number.' : 'Enter your mobile number.';
+  const problem = passwordProblem(password);
+  if (problem) fields.password = problem;
+  if (Object.keys(fields).length) return res.status(400).json({ error: 'Please correct the highlighted fields.', fields });
 
   const tokenHash = hashToken(token);
   const invite = await Invite.findOne({
@@ -82,7 +85,7 @@ export async function acceptInvite(req, res) {
   const passwordHash = await User.hashPassword(password);
   const user = await User.create({
     email: email.toLowerCase(),
-    mobile: mobile || '',
+    mobile: phone,
     passwordHash,
     companyId: invite.companyId,
     role: invite.role,

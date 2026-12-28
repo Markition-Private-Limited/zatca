@@ -58,7 +58,8 @@ function partyRows(doc, y, party, { seller }) {
 }
 
 function lineTable(doc, y, invoice) {
-  const cols = [
+  const hasDiscount = invoice.lines.some((l) => Number(l.discount) > 0);
+  const allCols = [
     { key: 'n', w: 20, en: '#', ar: '', align: 'center' },
     { key: 'desc', w: 158, en: 'Description', ar: 'الوصف', align: 'left' },
     { key: 'qty', w: 36, en: 'Qty', ar: 'الكمية', align: 'right' },
@@ -69,6 +70,8 @@ function lineTable(doc, y, invoice) {
     { key: 'vat', w: 50, en: 'VAT', ar: 'الضريبة', align: 'right' },
     { key: 'tot', w: 59, en: 'Total', ar: 'الإجمالي', align: 'right' },
   ];
+  // no discount on this invoice: leave the column out and give its width to the description
+  const cols = hasDiscount ? allCols : allCols.filter((c) => c.key !== 'disc').map((c) => (c.key === 'desc' ? { ...c, w: c.w + 48 } : c));
   const xs = [];
   let acc = L;
   for (const c of cols) {
@@ -200,8 +203,10 @@ export async function renderInvoicePdf(invoice, { logo } = {}) {
     ty += h;
     if (!bold) rule(doc, ty, TX, R);
   };
-  totalRow('Total before discount', 'الإجمالي قبل الخصم', invoice.totals.grossTotal);
-  totalRow('Discount', 'الخصم', invoice.totals.totalDiscount);
+  if (Number(invoice.totals.totalDiscount) > 0) {
+    totalRow('Total before discount', 'الإجمالي قبل الخصم', invoice.totals.grossTotal);
+    totalRow('Discount', 'الخصم', invoice.totals.totalDiscount);
+  }
   totalRow('Total excluding VAT', 'الإجمالي غير شامل الضريبة', invoice.totals.subtotal);
   totalRow('Total VAT', 'إجمالي ضريبة القيمة المضافة', invoice.totals.totalVat);
   totalRow('Total including VAT', 'الإجمالي شامل الضريبة', invoice.totals.grandTotal, { bold: true });

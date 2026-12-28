@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import ExcelJS from 'exceljs';
 import { Invoice, INVOICE_TYPES } from '../models/Invoice.js';
 import { Company } from '../models/Company.js';
+import { User } from '../models/User.js';
 import { ROLES } from '../constants/roles.js';
 import { audit } from '../models/AuditLog.js';
 import { getVatSettings } from '../utils/platformSettings.js';
@@ -77,6 +78,12 @@ function qrFor(company, issuedAt, totals) {
   }
 }
 
+async function issuerEmails(companyId, docs) {
+  const ids = [...new Set(docs.map((d) => String(d.createdBy)).filter(Boolean))];
+  const users = await User.find({ _id: { $in: ids }, companyId }).select('email').lean();
+  return Object.fromEntries(users.map((u) => [String(u._id), u.email]));
+}
+
 async function detailOf(req, doc) {
   const o = doc.toObject();
   const out = {
@@ -88,6 +95,7 @@ async function detailOf(req, doc) {
     creditedTotal: (o.creditedHalalas || 0) / 100,
     creditedHalalas: undefined,
     relatedNotes: [],
+    createdByEmail: (await issuerEmails(o.companyId, [o]))[String(o.createdBy)] || '',
   };
   if (o.status === 'issued' && o.docType === 'invoice') {
     const grandH = Math.round(o.totals.grandTotal * 100);
@@ -111,7 +119,8 @@ export async function listInvoices(req, res) {
     Invoice.find(filter).select(SUMMARY_FIELDS).sort({ docDate: -1, _id: -1 }).skip((page - 1) * limit).limit(limit).lean(),
     Invoice.countDocuments(filter),
   ]);
-  return res.json({ invoices: docs.map(summarize), total, page, limit });
+  const who = await issuerEmails(req.user.companyId, docs);
+  return res.json({ invoices: docs.map((d) => ({ ...summarize(d), createdByEmail: who[String(d.createdBy)] || '' })), total, page, limit });
 }
 
 export async function exportInvoices(req, res) {
@@ -133,7 +142,9 @@ export async function exportInvoices(req, res) {
     { header: 'Total (incl. VAT)', key: 'grand', width: 18 },
     { header: 'Original invoice', key: 'orig', width: 16 },
     { header: 'Reference', key: 'ref', width: 20 },
+    { header: 'Created by', key: 'by', width: 28 },
   ];
+  const who = Object.fromEntries((await User.find({ companyId: req.user.companyId }).select('email').lean()).map((u) => [String(u._id), u.email]));
   ws.getRow(1).font = { bold: true };
   const cursor = Invoice.find(filter).select(SUMMARY_FIELDS).sort({ docDate: -1, _id: -1 }).lean().cursor();
   const DOC = { invoice: 'Invoice', credit_note: 'Credit note', debit_note: 'Debit note' };
@@ -153,6 +164,7 @@ export async function exportInvoices(req, res) {
         grand: s.grandTotal,
         orig: s.originalNumber,
         ref: s.reference,
+        by: who[String(s.createdBy)] || '',
       })
       .commit();
   }
