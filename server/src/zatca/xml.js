@@ -27,12 +27,12 @@ const money = (n) => `<cbc:__ currencyID="SAR">${amt(n)}</cbc:__>`;
 const el = (name, n) => money(n).replace(/__/g, name);
 
 const pad = (n) => String(n).padStart(2, '0');
-// Date and time are written in UTC and the time ends in Z, the same instant the QR code carries
+// Date and time are written in UTC, with no zone letter (as in ZATCA's samples); the QR code carries the same instant
 export function issueDateTime(date) {
   const d = new Date(date);
   return {
     date: `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`,
-    time: `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}Z`,
+    time: `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`,
   };
 }
 

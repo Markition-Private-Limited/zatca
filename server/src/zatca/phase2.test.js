@@ -30,11 +30,11 @@ describe('Signed invoice XML and Phase 2 QR', { skip: !opensslAvailable() && 'Op
     const qr = decodePhase2Qr(s.qr);
     assert.equal(qr[1].toString('utf8'), 'ذا فودرز');
     assert.equal(qr[2].toString('utf8'), '399999999900003');
-    assert.equal(qr[3].toString('utf8'), '2026-12-29T10:15:30Z');
+    assert.equal(qr[3].toString('utf8'), '2026-12-29T10:15:30');
     assert.equal(qr[4].toString('utf8'), '103.50');
     assert.equal(qr[5].toString('utf8'), '13.50');
-    assert.deepEqual(qr[6], hashBytes);
-    assert.deepEqual(qr[7], Buffer.from(s.signature, 'base64'));
+    assert.equal(qr[6].toString('utf8'), s.hash);
+    assert.equal(qr[7].toString('utf8'), s.signature);
     assert.deepEqual(qr[8], cert.publicKeyDer);
     assert.deepEqual(qr[9], cert.signatureBytes, 'simplified: the certificate signature is tag 9');
   });
@@ -56,7 +56,7 @@ describe('Signed invoice XML and Phase 2 QR', { skip: !opensslAvailable() && 'Op
     assert.match(s.xml, /Returned &amp; refunded/);
     assert.match(s.xml, /King Fahd Road &amp; Co/);
     assert.match(s.xml, /<cbc:ID>INV-000001<\/cbc:ID>\s*<\/cac:InvoiceDocumentReference>/);
-    assert.match(s.xml, /<cbc:IssueDate>2026-12-29<\/cbc:IssueDate>\s*<cbc:IssueTime>10:15:30Z<\/cbc:IssueTime>/);
+    assert.match(s.xml, /<cbc:IssueDate>2026-12-29<\/cbc:IssueDate>\s*<cbc:IssueTime>10:15:30<\/cbc:IssueTime>/);
   });
 
   it('a standard invoice has the supply date; a simplified one does not', () => {
@@ -78,5 +78,60 @@ describe('Secrets', () => {
     const parts = stored.split('.');
     parts[3] = Buffer.from('tampered').toString('base64');
     assert.throws(() => decryptSecret(parts.join('.')));
+  });
+});
+
+describe('Line to ZATCA (stand-in network)', () => {
+  it('sends the calls the way the API descriptions show, and maps the answers', async () => {
+    const { createZatcaClient, ZatcaApiError } = await import('./client.js');
+    const seen = [];
+    const answers = [
+      { status: 200, body: { requestID: 1234567890123, dispositionMessage: 'ISSUED', binarySecurityToken: Buffer.from('CERTBASE64').toString('base64'), secret: 'S3CRET' } },
+      { status: 400, body: { errors: [{ code: 'Invalid-OTP', message: 'The provided OTP is invalid' }] } },
+      { status: 400, body: { errors: [{ code: 'Invalid-OTP', message: 'The OTP has expired' }] } },
+      { status: 200, body: { validationResults: { status: 'PASS', errorMessages: [], warningMessages: [] }, reportingStatus: 'REPORTED' } },
+      { status: 400, body: { validationResults: { status: 'ERROR', errorMessages: [{ code: 'BR-KSA-37', message: 'bad building number' }] } } },
+      { status: 200, body: { requestID: 99, binarySecurityToken: Buffer.from('PRODCERT').toString('base64'), secret: 'P' } },
+      { status: 500, body: { code: 'Invalid-Request' } },
+    ];
+    const fetchImpl = async (url, opts) => {
+      seen.push({ url, opts });
+      const a = answers.shift();
+      return { ok: a.status < 400, status: a.status, text: async () => JSON.stringify(a.body) };
+    };
+    const c = createZatcaClient({ baseUrl: 'https://example.test/base', fetchImpl });
+    const cert = await c.requestComplianceCsid({ csrPem: '-----BEGIN CERTIFICATE REQUEST-----\nAA\n-----END CERTIFICATE REQUEST-----', otp: '123345' });
+    assert.deepEqual(cert, { certificate: 'CERTBASE64', secret: 'S3CRET', requestId: '1234567890123' });
+    assert.equal(seen[0].url, 'https://example.test/base/compliance');
+    assert.equal(seen[0].opts.headers.OTP, '123345');
+    assert.equal(seen[0].opts.headers['Accept-Version'], 'V2');
+    assert.equal(JSON.parse(seen[0].opts.body).csr, Buffer.from('-----BEGIN CERTIFICATE REQUEST-----\nAA\n-----END CERTIFICATE REQUEST-----').toString('base64'));
+    await assert.rejects(() => c.requestComplianceCsid({ csrPem: 'x', otp: '1' }), (e) => e instanceof ZatcaApiError && e.code === 'wrong_otp');
+    await assert.rejects(() => c.requestComplianceCsid({ csrPem: 'x', otp: '1' }), (e) => e.code === 'expired_otp');
+    const ok = await c.submitComplianceInvoice({ certificate: 'CERTBASE64', secret: 'S3CRET', invoiceHash: 'h', uuid: 'u', xmlBase64: 'eA==' });
+    assert.equal(ok.passed, true);
+    const auth = seen[3].opts.headers.Authorization;
+    assert.equal(Buffer.from(auth.replace('Basic ', ''), 'base64').toString(), `${Buffer.from('CERTBASE64').toString('base64')}:S3CRET`);
+    assert.deepEqual(JSON.parse(seen[3].opts.body), { invoiceHash: 'h', uuid: 'u', invoice: 'eA==' });
+    const bad = await c.submitComplianceInvoice({ certificate: 'C', secret: 'S', invoiceHash: 'h', uuid: 'u', xmlBase64: 'eA==' });
+    assert.equal(bad.passed, false);
+    assert.match(bad.messages[0], /BR-KSA-37/);
+    const prod = await c.requestProductionCsid({ certificate: 'C', secret: 'S', requestId: 1234567890123 });
+    assert.equal(prod.certificate, 'PRODCERT');
+    assert.deepEqual(JSON.parse(seen[5].opts.body), { compliance_request_id: '1234567890123' });
+    await assert.rejects(() => c.requestProductionCsid({ certificate: 'C', secret: 'S', requestId: 1 }), (e) => e.code === 'unavailable');
+  });
+
+  it('builds a CSR in the layout ZATCA’s SDK makes (needs OpenSSL)', async (t) => {
+    if (!opensslAvailable()) return t.skip('OpenSSL is needed');
+    const { buildCsr } = await import('./csr.js');
+    const { spawnSync } = await import('node:child_process');
+    const { privateKeyPem } = generateSigningKeyPair();
+    const pem = buildCsr({ company: { crNumber: '1010010000', vatNumber: '399999999900003', legalNameEn: 'Test Co', address: { streetName: 'Main St', city: 'Riyadh' } }, privateKeyPem });
+    const r = spawnSync('openssl', ['req', '-noout', '-text'], { input: pem, encoding: 'utf8' });
+    assert.match(r.stdout, /ASN1 OID: secp256k1/);
+    assert.match(r.stdout, /TSTZATCA-Code-Signing/);
+    assert.match(r.stdout, /UID=399999999900003\/title=1100/);
+    assert.match(r.stdout, /ecdsa-with-SHA256/);
   });
 });

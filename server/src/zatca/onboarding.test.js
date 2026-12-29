@@ -209,7 +209,7 @@ describe('ZATCA Phase 2 setup and signing', { skip }, () => {
     for (const d of docs) {
       assert.equal(invoiceHash(d.zatca.xml), d.zatca.hash);
       assert.equal(d.zatca.status, 'pending_submission');
-      assert.equal(decodePhase2Qr(d.qr)[6].toString('base64'), d.zatca.hash);
+      assert.equal(decodePhase2Qr(d.qr)[6].toString('utf8'), d.zatca.hash);
     }
     const detail = await call('GET', `/api/invoices/${docs[0]._id}`, A.owner);
     assert.ok(!JSON.stringify(detail.body).includes('<Invoice'), 'the XML is not sent to the screen');

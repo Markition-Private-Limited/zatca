@@ -113,6 +113,9 @@ function Document({ inv, reload }) {
             <h1 className="page-title">{draft ? <Bi en="Draft" ar="مسودة" /> : inv.number}</h1>
             <p className="doc-type">
               <Bi {...label} /> <StatusBadge status={STATUS_KEY[inv.status]} />
+              {inv.zatca?.status === 'pending_submission' && (
+                <span className="badge" style={{ marginInlineStart: 6 }}><Bi en="Signed · waiting to be sent to ZATCA" ar="موقّعة · بانتظار الإرسال إلى الهيئة" /></span>
+              )}
             </p>
           </div>
         </div>

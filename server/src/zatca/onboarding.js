@@ -5,7 +5,8 @@ import { HttpError } from '../utils/http.js';
 import { requireAllowedEnvironment } from './env.js';
 import { generateSigningKeyPair } from './keys.js';
 import { encryptSecret } from './secretBox.js';
-import { ZatcaApiError, defaultBuildCsr, defaultZatcaClient } from './client.js';
+import { ZatcaApiError, defaultZatcaClient } from './client.js';
+import { buildCsr } from './csr.js';
 import { FIRST_PREVIOUS_HASH, invoiceHash } from './xml.js';
 import { signInvoice } from './sign.js';
 import { decryptSecret } from './secretBox.js';
@@ -93,7 +94,7 @@ export async function begin(company) {
 
 // ---- step 2
 
-export async function submitOtp(company, otp, { client = defaultZatcaClient, buildCsr = defaultBuildCsr, log = () => {} } = {}) {
+export async function submitOtp(company, otp, { client = defaultZatcaClient, buildCsr: makeCsr = buildCsr, log = () => {} } = {}) {
   const code = typeof otp === 'string' ? otp.trim() : '';
   if (!code) throw new HttpError(400, { error: 'Please correct the highlighted fields.', fields: { otp: 'Enter the code from ZATCA’s portal.' } });
   if (!/^[0-9A-Za-z-]{4,32}$/.test(code)) throw new HttpError(400, { error: 'Please correct the highlighted fields.', fields: { otp: 'A code has only letters and numbers.' } });
@@ -106,7 +107,7 @@ export async function submitOtp(company, otp, { client = defaultZatcaClient, bui
   let issued;
   let csrPem;
   try {
-    csrPem = await buildCsr({ company, privateKeyPem, publicKeyPem });
+    csrPem = await makeCsr({ company, privateKeyPem, publicKeyPem, environment: ob.environment });
     issued = await client.requestComplianceCsid({ csrPem, otp: code });
   } catch (err) {
     if (!(err instanceof ZatcaApiError)) throw err;

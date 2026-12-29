@@ -80,3 +80,12 @@ The tests need MongoDB. Set `TEST_MONGO_URI` to a throwaway database, for exampl
 
 ZATCA Phase 2 (connection, certificates, clearance and reporting) is not built yet; its button on the ZATCA settings
 screen is marked "Coming soon".
+
+## ZATCA Phase 2 (sandbox only)
+
+- Onboarding wizard: ZATCA settings (owner only). Talks to ZATCA's sandbox only; there is no production or simulation address in the code.
+- Needs `ZATCA_KEY_SECRET` in `server/.env` (encrypts private keys and ZATCA secrets in the database).
+- Needs OpenSSL on the server (builds the certificate request). The SDK (`zatca-einvoicing-sdk-*`) is for checking only and is git-ignored.
+- Check the signed XML with the official validator: `node server/scripts/validate-with-sdk.mjs` (Java 11 + the SDK folder).
+- Values taken from the SDK: curve `secp256k1`, certificate template `TSTZATCA-Code-Signing` (sandbox), CSR layout, signature and QR layout.
+- Not in this module: clearance, reporting, retries, certificate renewal. Phase 2 invoices are stored as "pending_submission".
