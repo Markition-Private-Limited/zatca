@@ -117,12 +117,29 @@ const invoiceSchema = new mongoose.Schema(
 
     shareToken: { type: String },
     sharedAt: { type: Date },
+
+    // Phase 2 only: the signed XML and its place in the company's unbroken chain (see zatca/issue.js)
+    zatca: {
+      type: new mongoose.Schema(
+        {
+          icv: { type: Number }, // counter value: 1, 2, 3 ... with no gaps
+          hash: { type: String }, // this document's hash
+          previousHash: { type: String }, // the hash of the document before it
+          xml: { type: String }, // the signed XML
+          status: { type: String, enum: ['pending_submission'] }, // sending to ZATCA is a later module
+          signedAt: { type: Date },
+        },
+        { _id: false }
+      ),
+      default: undefined,
+    },
   },
   { timestamps: true }
 );
 
 // No gaps and no duplicates: the database itself refuses a second document with the same number in one company.
 invoiceSchema.index({ companyId: 1, sequence: 1 }, { unique: true, partialFilterExpression: { sequence: { $type: 'number' } } });
+invoiceSchema.index({ companyId: 1, 'zatca.icv': 1 }, { unique: true, partialFilterExpression: { 'zatca.icv': { $type: 'number' } } });
 invoiceSchema.index({ companyId: 1, docDate: -1 });
 invoiceSchema.index({ companyId: 1, status: 1, docDate: -1 });
 invoiceSchema.index({ companyId: 1, createdBy: 1, docDate: -1 });

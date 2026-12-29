@@ -13,11 +13,12 @@ import customerRoutes from './routes/customerRoutes.js';
 import itemRoutes from './routes/itemRoutes.js';
 import vatRoutes from './routes/vatRoutes.js';
 import reportRoutes from './routes/reportRoutes.js';
+import { zatcaRoutes } from './routes/zatcaRoutes.js';
 import { publicPdf } from './controllers/invoiceController.js';
 import { wrap } from './utils/http.js';
 import { devRoutes } from './dev/devMode.js';
 
-export function createApp() {
+export function createApp({ zatca = {} } = {}) {
   const app = express();
 
   // The app is one site: the server also serves the screens, so the browser talks to the same address and needs no CORS.
@@ -39,6 +40,7 @@ export function createApp() {
   app.use('/api/items', itemRoutes);
   app.use('/api/vat', vatRoutes);
   app.use('/api/reports', reportRoutes);
+  app.use('/api/zatca', zatcaRoutes(zatca));
   // the one route without sign-in: a share link shows its own document and nothing else
   app.get('/api/public/invoices/:token/pdf', wrap(publicPdf));
 

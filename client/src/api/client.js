@@ -62,6 +62,13 @@ export const api = {
   forgotPassword: (body) => request('/auth/forgot-password', { method: 'POST', body }),
   resetPassword: (body) => request('/auth/reset-password', { method: 'POST', body }),
 
+  zatcaStatus: () => request('/zatca/phase2'),
+  zatcaStart: () => request('/zatca/phase2/start', { method: 'POST' }),
+  zatcaOtp: (otp) => request('/zatca/phase2/otp', { method: 'POST', body: { otp } }),
+  zatcaTests: () => request('/zatca/phase2/tests', { method: 'POST' }),
+  zatcaFinish: () => request('/zatca/phase2/finish', { method: 'POST' }),
+  zatcaRestart: () => request('/zatca/phase2/restart', { method: 'POST' }),
+
   getCompany: () => request('/company'),
   updateCompany: (body) => request('/company', { method: 'PUT', body }),
 

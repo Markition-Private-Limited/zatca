@@ -32,6 +32,9 @@ const companySchema = new mongoose.Schema(
     // the logo shown on PDFs: PNG or JPG under 2 MB, kept in the database (not loaded unless asked for)
     logo: { type: { data: Buffer, contentType: String }, select: false },
     logoUpdatedAt: { type: Date },
+    // 1 = Phase 1 (generation), 2 = Phase 2 (signed, integrated). Only the ZATCA wizard, when it finishes, sets 2.
+    zatcaPhase: { type: Number, enum: [1, 2], default: 1 },
+    zatcaConnectedAt: { type: Date },
     trialStartedAt: { type: Date, default: Date.now },
     trialEndsAt: { type: Date, required: true },
   },

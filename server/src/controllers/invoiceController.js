@@ -3,6 +3,7 @@ import ExcelJS from 'exceljs';
 import { Invoice, INVOICE_TYPES } from '../models/Invoice.js';
 import { Company } from '../models/Company.js';
 import { User } from '../models/User.js';
+import { loadSigningMaterial, sealPhase2 } from '../zatca/issue.js';
 import { ROLES } from '../constants/roles.js';
 import { audit } from '../models/AuditLog.js';
 import { getVatSettings } from '../utils/platformSettings.js';
@@ -96,6 +97,7 @@ async function detailOf(req, doc) {
     creditedHalalas: undefined,
     relatedNotes: [],
     createdByEmail: (await issuerEmails(o.companyId, [o]))[String(o.createdBy)] || '',
+    zatca: o.zatca ? { icv: o.zatca.icv, status: o.zatca.status, signedAt: o.zatca.signedAt } : undefined,
   };
   if (o.status === 'issued' && o.docType === 'invoice') {
     const grandH = Math.round(o.totals.grandTotal * 100);
@@ -310,6 +312,8 @@ async function issueDraft(req, draft) {
   const uuid = crypto.randomUUID();
   const qr = qrFor(company, issuedAt, totals);
   const seller = sellerSnapshot(company);
+  // a Phase 2 company signs every document; a Phase 1 company does exactly what it always did
+  const material = company.zatcaPhase === 2 ? await loadSigningMaterial(company._id) : null;
 
   const issued = await withNextSequence(company._id, async (sequence) => {
     const set = {
@@ -328,6 +332,13 @@ async function issueDraft(req, draft) {
       itemIds: rawLines.filter((l) => l.itemId).map((l) => l.itemId),
     };
     if (customerId) set.customerId = customerId;
+    if (material) {
+      const sealed = await sealPhase2(company._id, material, {
+        number: set.number, uuid, issuedAt, docType: 'invoice', invoiceType: draft.invoiceType, seller, buyer, lines, totals, reason: '', originalNumber: '',
+      });
+      set.qr = sealed.qr;
+      set.zatca = sealed.zatca;
+    }
     const update = customerId ? { $set: set } : { $set: set, $unset: { customerId: '' } };
     // only a draft can be turned into an issued document, and only once
     const doc = await Invoice.findOneAndUpdate({ _id: draft._id, companyId: company._id, status: 'draft' }, update, { new: true });
@@ -399,22 +410,30 @@ export async function createNote(req, res) {
   let issued;
   try {
     const qr = qrFor(company, issuedAt, totals);
-    issued = await withNextSequence(company._id, (sequence) =>
-      Invoice.create({
+    const material = company.zatcaPhase === 2 ? await loadSigningMaterial(company._id) : null;
+    issued = await withNextSequence(company._id, async (sequence) => {
+      const number = formatNumber(docType, sequence);
+      const seller = sellerSnapshot(company);
+      const buyer = original.buyer.toObject();
+      const sealed = material
+        ? await sealPhase2(company._id, material, { number, uuid, issuedAt, docType, invoiceType, seller, buyer, lines, totals, reason, originalNumber: original.number })
+        : null;
+      return Invoice.create({
         companyId: company._id,
         createdBy: req.user._id,
         status: 'issued',
         docType,
         invoiceType,
         sequence,
-        number: formatNumber(docType, sequence),
+        number,
         uuid,
         issuedAt,
         docDate: issuedAt,
-        qr,
+        qr: sealed ? sealed.qr : qr,
+        ...(sealed ? { zatca: sealed.zatca } : {}),
         standardRatePercent: standardRate,
-        seller: sellerSnapshot(company),
-        buyer: original.buyer.toObject(),
+        seller,
+        buyer,
         customerId: original.customerId,
         itemIds,
         lines,
@@ -424,8 +443,8 @@ export async function createNote(req, res) {
         originalInvoiceId: original._id,
         originalNumber: original.number,
         reason,
-      })
-    );
+      });
+    });
   } catch (err) {
     // the number was never used, so give the credit back
     if (reserved) await Invoice.updateOne({ _id: original._id }, { $inc: { creditedHalalas: -amountH } });

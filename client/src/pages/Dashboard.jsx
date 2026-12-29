@@ -143,15 +143,22 @@ export default function Dashboard() {
               </svg>
               <div className="zatca-top">
                 <span className="zatca-mini-icon"><IconShield /></span>
-                <span className="zatca-phase"><Bi en="Phase 1" ar="المرحلة الأولى" /></span>
+                <span className="zatca-phase">{d.zatca?.phase === 2 ? <Bi en="Phase 2" ar="المرحلة الثانية" /> : <Bi en="Phase 1" ar="المرحلة الأولى" />}</span>
               </div>
               <h3 className="zatca-title"><Bi en="ZATCA status" ar="حالة الفوترة الإلكترونية" /></h3>
-              <p className="zatca-sub"><Bi en="Generation phase active" ar="مرحلة الإصدار سارية" /></p>
+              <p className="zatca-sub">{d.zatca?.phase === 2 ? <Bi en="Connected to ZATCA (sandbox)" ar="متصل بهيئة الزكاة (البيئة التجريبية)" /> : <Bi en="Generation phase active" ar="مرحلة الإصدار سارية" />}</p>
               <div className="zatca-callout">
-                <BiLines
-                  en="Phase 1 invoices carry a ZATCA QR code. Connection to ZATCA for clearance and reporting is Phase 2."
-                  ar="تحمل فواتير المرحلة الأولى رمز QR الخاص بهيئة الزكاة. الربط مع الهيئة للاعتماد والإبلاغ هو المرحلة الثانية."
-                />
+                {d.zatca?.phase === 2 ? (
+                  <BiLines
+                    en="Invoices are signed and kept, waiting to be sent to ZATCA. Sending comes in the next module."
+                    ar="تُوقَّع الفواتير وتُحفظ بانتظار إرسالها إلى الهيئة. الإرسال في المرحلة القادمة."
+                  />
+                ) : (
+                  <BiLines
+                    en="Phase 1 invoices carry a ZATCA QR code. Connection to ZATCA for clearance and reporting is Phase 2."
+                    ar="تحمل فواتير المرحلة الأولى رمز QR الخاص بهيئة الزكاة. الربط مع الهيئة للاعتماد والإبلاغ هو المرحلة الثانية."
+                  />
+                )}
               </div>
               {user.role === 'owner' && (
                 <Link to="/zatca-settings" className="zatca-link">

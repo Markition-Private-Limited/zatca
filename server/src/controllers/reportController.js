@@ -71,7 +71,10 @@ export async function dashboard(req, res) {
 
   const recent = await Invoice.find({ ...scopeFor(req), status: 'issued' }).select(SUMMARY_FIELDS).sort({ docDate: -1, _id: -1 }).limit(6).lean();
 
+  const co = await Company.findById(req.user.companyId).select('zatcaPhase zatcaConnectedAt');
+
   return res.json({
+    zatca: { phase: co?.zatcaPhase || 1, connectedAt: co?.zatcaConnectedAt || null },
     month: months[5].key,
     current,
     previous,

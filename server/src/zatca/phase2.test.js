@@ -1,0 +1,82 @@
+import { describe, it, before } from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import { signInvoice } from './sign.js';
+import { invoiceHash, parseXml, FIRST_PREVIOUS_HASH } from './xml.js';
+import { decodePhase2Qr } from './qr.js';
+import { certificateInfo } from './x509.js';
+import { encryptSecret, decryptSecret } from './secretBox.js';
+import { generateSigningKeyPair } from './keys.js';
+import { makeTestMaterial, opensslAvailable, sampleDoc } from './testCertificate.js';
+
+describe('Signed invoice XML and Phase 2 QR', { skip: !opensslAvailable() && 'OpenSSL is needed to make a test certificate' }, () => {
+  let material;
+  before(() => {
+    material = makeTestMaterial();
+  });
+
+  it('the stored hash is what anyone gets by removing the three blocks and hashing the rest', () => {
+    const s = signInvoice(sampleDoc(), { ...material, icv: 1, previousHash: FIRST_PREVIOUS_HASH });
+    assert.equal(invoiceHash(s.xml), s.hash);
+  });
+
+  it('the signature checks out against the certificate, and tag 7 of the QR is the same signature', () => {
+    const doc = sampleDoc();
+    const s = signInvoice(doc, { ...material, icv: 1, previousHash: FIRST_PREVIOUS_HASH });
+    const cert = certificateInfo(material.certificate);
+    const publicKey = crypto.createPublicKey({ key: cert.publicKeyDer, format: 'der', type: 'spki' });
+    const hashBytes = Buffer.from(s.hash, 'base64');
+    assert.equal(crypto.verify('sha256', hashBytes, publicKey, Buffer.from(s.signature, 'base64')), true);
+    const qr = decodePhase2Qr(s.qr);
+    assert.equal(qr[1].toString('utf8'), 'ذا فودرز');
+    assert.equal(qr[2].toString('utf8'), '399999999900003');
+    assert.equal(qr[3].toString('utf8'), '2026-12-29T10:15:30Z');
+    assert.equal(qr[4].toString('utf8'), '103.50');
+    assert.equal(qr[5].toString('utf8'), '13.50');
+    assert.deepEqual(qr[6], hashBytes);
+    assert.deepEqual(qr[7], Buffer.from(s.signature, 'base64'));
+    assert.deepEqual(qr[8], cert.publicKeyDer);
+    assert.deepEqual(qr[9], cert.signatureBytes, 'simplified: the certificate signature is tag 9');
+  });
+
+  it('a standard invoice has no tag 9; a tampered amount no longer matches the hash', () => {
+    const s = signInvoice(sampleDoc({ invoiceType: 'standard' }), { ...material, icv: 3, previousHash: 'abc=' });
+    assert.equal(decodePhase2Qr(s.qr)[9], undefined);
+    assert.notEqual(invoiceHash(s.xml.replace(/<cbc:PayableAmount currencyID="SAR">103.50/, '<cbc:PayableAmount currencyID="SAR">999.99')), s.hash);
+  });
+
+  it('is well-formed, carries the counter, previous hash, UUID, type code and the right escapes', () => {
+    const s = signInvoice(sampleDoc({ docType: 'credit_note', reason: 'Returned & refunded', originalNumber: 'INV-000001' }), { ...material, icv: 7, previousHash: 'PREV=' });
+    const dom = parseXml(s.xml);
+    assert.equal(dom.getElementsByTagName('parsererror').length, 0);
+    assert.match(s.xml, /<cbc:InvoiceTypeCode name="0200000">381<\/cbc:InvoiceTypeCode>/);
+    assert.match(s.xml, /<cbc:ID>ICV<\/cbc:ID>\s*<cbc:UUID>7<\/cbc:UUID>/);
+    assert.match(s.xml, />PREV=<\/cbc:EmbeddedDocumentBinaryObject>/);
+    assert.match(s.xml, /<cbc:UUID>8e6000cf-1a98-4174-b3e7-b5d5954bc10d<\/cbc:UUID>/);
+    assert.match(s.xml, /Returned &amp; refunded/);
+    assert.match(s.xml, /King Fahd Road &amp; Co/);
+    assert.match(s.xml, /<cbc:ID>INV-000001<\/cbc:ID>\s*<\/cac:InvoiceDocumentReference>/);
+    assert.match(s.xml, /<cbc:IssueDate>2026-12-29<\/cbc:IssueDate>\s*<cbc:IssueTime>10:15:30Z<\/cbc:IssueTime>/);
+  });
+
+  it('a standard invoice has the supply date; a simplified one does not', () => {
+    const std = signInvoice(sampleDoc({ invoiceType: 'standard' }), { ...material, icv: 1, previousHash: FIRST_PREVIOUS_HASH });
+    const simp = signInvoice(sampleDoc(), { ...material, icv: 1, previousHash: FIRST_PREVIOUS_HASH });
+    assert.match(std.xml, /<cbc:ActualDeliveryDate>2026-12-29/);
+    assert.doesNotMatch(simp.xml, /ActualDeliveryDate/);
+  });
+});
+
+describe('Secrets', () => {
+  it('encrypts and decrypts, never stores the text readable, and refuses a changed value', () => {
+    const { privateKeyPem } = generateSigningKeyPair();
+    const stored = encryptSecret(privateKeyPem);
+    assert.ok(!stored.includes('PRIVATE KEY'));
+    assert.ok(!stored.includes(privateKeyPem.split('\n')[1]));
+    assert.equal(decryptSecret(stored), privateKeyPem);
+    assert.notEqual(encryptSecret(privateKeyPem), stored, 'a new random value each time');
+    const parts = stored.split('.');
+    parts[3] = Buffer.from('tampered').toString('base64');
+    assert.throws(() => decryptSecret(parts.join('.')));
+  });
+});
