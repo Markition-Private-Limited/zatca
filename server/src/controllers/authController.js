@@ -36,6 +36,7 @@ export function userPublicShape(user, company) {
           isTrialActive: company.isTrialActive(),
           isProfileComplete: company.isProfileComplete(),
           isTestCompany: Boolean(company.isTestCompany),
+          zatca: { phase: company.zatcaPhase || 1, setupStarted: Boolean(company.zatcaSetupStarted) },
         }
       : null,
   };

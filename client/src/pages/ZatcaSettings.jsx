@@ -61,6 +61,7 @@ function Tests({ tests }) {
 }
 
 function Wizard({ s, reload }) {
+  const { refresh } = useAuth();
   const [otp, setOtp] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -79,6 +80,7 @@ function Wizard({ s, reload }) {
     } finally {
       setBusy(false);
       reload();
+      refresh(); // the reminder banner follows the setup
     }
   };
 
@@ -199,6 +201,18 @@ export default function ZatcaSettings() {
               />
             </p>
           </div>
+
+          {s.signingWorkaround && (
+            <div className="card zs-workaround">
+              <strong><Bi en="Sandbox-only workaround" ar="حل مؤقت للبيئة التجريبية فقط" /></strong>
+              <p>
+                <BiLines
+                  en="ZATCA’s sandbox returns a sample production certificate that does not belong to your signing key. In the sandbox only, documents are signed with the compliance certificate, which does. In simulation and production this never happens: a mismatch stops the setup."
+                  ar="تُعيد البيئة التجريبية للهيئة شهادة تشغيل نموذجية لا تخص مفتاح التوقيع لديك. في البيئة التجريبية فقط تُوقَّع المستندات بشهادة الامتثال التي تخص مفتاحك. في بيئتي المحاكاة والإنتاج لا يحدث هذا أبدًا: عدم التطابق يوقف الإعداد."
+                />
+              </p>
+            </div>
+          )}
 
           {!connected && (
             <div className="card">

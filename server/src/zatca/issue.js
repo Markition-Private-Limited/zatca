@@ -4,17 +4,40 @@ import { HttpError } from '../utils/http.js';
 import { decryptSecret } from './secretBox.js';
 import { FIRST_PREVIOUS_HASH } from './xml.js';
 import { signInvoice } from './sign.js';
+import { certificateMatchesKey } from './x509.js';
 
-// What a Phase 2 company needs to sign with: its private key and its production certificate.
+// Which certificate signs the documents.
+// Normal rule: the production certificate, which must belong to the company's private key (checked here every time).
+// SANDBOX-ONLY WORKAROUND: ZATCA's sandbox answers the Production CSID call with a fixed sample certificate that is NOT
+// made from our key, so a signature made with our key can never verify against it. In the sandbox (and only there) we
+// sign with the compliance certificate instead, which is made from our CSR and does match our key.
+// In simulation and production a mismatch is an error: nothing is signed.
+export function chooseSigningCertificate(ob, privateKeyPem) {
+  if (certificateMatchesKey(ob.productionCertificate, privateKeyPem)) return { certificate: ob.productionCertificate, workaround: false };
+  if (ob.environment === 'sandbox' && ob.complianceCertificate && certificateMatchesKey(ob.complianceCertificate, privateKeyPem)) {
+    return { certificate: ob.complianceCertificate, workaround: true };
+  }
+  return null;
+}
+
+// What a Phase 2 company needs to sign with: its private key and the certificate chosen above.
 export async function loadSigningMaterial(companyId) {
-  const ob = await ZatcaOnboarding.findOne({ companyId, status: 'connected' }).select('+privateKeyEncrypted productionCertificate');
+  const ob = await ZatcaOnboarding.findOne({ companyId, status: 'connected' }).select('+privateKeyEncrypted productionCertificate complianceCertificate environment');
   if (!ob?.productionCertificate || !ob.privateKeyEncrypted) {
     throw new HttpError(409, {
       code: 'PHASE2_NOT_READY',
       error: 'This company is set to Phase 2 but has no usable ZATCA certificate. Run the ZATCA setup again.',
     });
   }
-  return { privateKeyPem: decryptSecret(ob.privateKeyEncrypted), certificate: ob.productionCertificate };
+  const privateKeyPem = decryptSecret(ob.privateKeyEncrypted);
+  const chosen = chooseSigningCertificate(ob, privateKeyPem);
+  if (!chosen) {
+    throw new HttpError(409, {
+      code: 'CERTIFICATE_KEY_MISMATCH',
+      error: 'The ZATCA certificate does not belong to this company’s signing key, so nothing was signed. Contact support.',
+    });
+  }
+  return { privateKeyPem, certificate: chosen.certificate };
 }
 
 // Signs one document as the next in the company's chain: counter = the last counter + 1, previous hash = the last hash.

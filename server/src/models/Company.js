@@ -35,6 +35,8 @@ const companySchema = new mongoose.Schema(
     // 1 = Phase 1 (generation), 2 = Phase 2 (signed, integrated). Only the ZATCA wizard, when it finishes, sets 2.
     zatcaPhase: { type: Number, enum: [1, 2], default: 1 },
     zatcaConnectedAt: { type: Date },
+    // true once the owner has started the Phase 2 setup (used for the reminder banner)
+    zatcaSetupStarted: { type: Boolean, default: false },
     trialStartedAt: { type: Date, default: Date.now },
     trialEndsAt: { type: Date, required: true },
   },

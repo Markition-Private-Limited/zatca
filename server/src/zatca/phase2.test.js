@@ -135,3 +135,28 @@ describe('Line to ZATCA (stand-in network)', () => {
     assert.match(r.stdout, /ecdsa-with-SHA256/);
   });
 });
+
+describe('Certificate and key match', { skip: !opensslAvailable() && 'OpenSSL is needed' }, () => {
+  it('says yes for the key a certificate was made for, and no for any other key', async () => {
+    const { certificateMatchesKey } = await import('./x509.js');
+    const a = makeTestMaterial('A');
+    const b = makeTestMaterial('B');
+    assert.equal(certificateMatchesKey(a.certificate, a.privateKeyPem), true);
+    assert.equal(certificateMatchesKey(a.certificate, b.privateKeyPem), false);
+    assert.equal(certificateMatchesKey(b.certificate, a.privateKeyPem), false);
+  });
+
+  it('chooses the production certificate when it matches, the compliance one in the sandbox only when it does not', async () => {
+    const { chooseSigningCertificate } = await import('./issue.js');
+    const ours = makeTestMaterial('OURS');
+    const other = makeTestMaterial('OTHER');
+    const compliance = ours.certificate; // made for our key
+    const sandbox = { environment: 'sandbox', complianceCertificate: compliance };
+    assert.deepEqual(chooseSigningCertificate({ ...sandbox, productionCertificate: ours.certificate }, ours.privateKeyPem), { certificate: ours.certificate, workaround: false });
+    assert.deepEqual(chooseSigningCertificate({ ...sandbox, productionCertificate: other.certificate }, ours.privateKeyPem), { certificate: compliance, workaround: true });
+    for (const environment of ['simulation', 'production']) {
+      assert.equal(chooseSigningCertificate({ environment, complianceCertificate: compliance, productionCertificate: other.certificate }, ours.privateKeyPem), null);
+    }
+    assert.equal(chooseSigningCertificate({ ...sandbox, complianceCertificate: other.certificate, productionCertificate: other.certificate }, ours.privateKeyPem), null);
+  });
+});

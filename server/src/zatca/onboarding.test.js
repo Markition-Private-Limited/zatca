@@ -4,7 +4,8 @@ import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
 import { ZatcaApiError } from './client.js';
-import { makeTestMaterial, opensslAvailable } from './testCertificate.js';
+import { buildCsr } from './csr.js';
+import { issueFromCsr, makeTestMaterial, opensslAvailable } from './testCertificate.js';
 
 const BASE_URI = process.env.TEST_MONGO_URI;
 const skip = (!BASE_URI && 'TEST_MONGO_URI is not set') || (!opensslAvailable() && 'OpenSSL is needed');
@@ -45,14 +46,15 @@ describe('ZATCA Phase 2 setup and signing', { skip }, () => {
 
     // the stand-in for ZATCA: it accepts one code, can be told to expire it or to fail a document
     const cert = makeTestMaterial('STAND-IN-CA');
-    fake = { failDoc: null, otpMode: 'ok' };
+    fake = { failDoc: null, otpMode: 'ok', prod: 'mismatch' }; // prod: 'match' = ZATCA's production certificate belongs to our key
+    let lastCsr = '';
     const client = {
       async requestComplianceCsid({ csrPem, otp }) {
         calls.push(['compliance', otp]);
         if (fake.otpMode === 'expired') throw new ZatcaApiError('expired_otp', 'expired');
         if (otp !== OTP) throw new ZatcaApiError('wrong_otp', 'bad');
-        assert.match(csrPem, /FAKE CSR/);
-        return { certificate: cert.certificate, secret: 'compliance-secret-value-123', requestId: '1001' };
+        lastCsr = csrPem;
+        return { certificate: issueFromCsr(csrPem, cert), secret: 'compliance-secret-value-123', requestId: '1001' };
       },
       async submitComplianceInvoice({ xmlBase64 }) {
         calls.push(['test']);
@@ -63,10 +65,11 @@ describe('ZATCA Phase 2 setup and signing', { skip }, () => {
       },
       async requestProductionCsid() {
         calls.push(['production']);
-        return { certificate: cert.certificate, secret: 'production-secret-value-456', requestId: '2002' };
+        // like the real sandbox: a fixed certificate that is not made from our key (or, in 'match' mode, one that is)
+        return { certificate: fake.prod === 'match' ? issueFromCsr(lastCsr, cert) : cert.certificate, secret: 'production-secret-value-456', requestId: '2002' };
       },
     };
-    server = createApp({ zatca: { client, buildCsr: async () => '-----BEGIN FAKE CSR-----\nAAAA\n-----END FAKE CSR-----' } }).listen(0);
+    server = createApp({ zatca: { client, buildCsr } }).listen(0);
     base = `http://127.0.0.1:${server.address().port}`;
 
     for (const [who, email] of [[A, 'owner-a@example.com'], [B, 'owner-b@example.com']]) {
@@ -249,6 +252,80 @@ describe('ZATCA Phase 2 setup and signing', { skip }, () => {
     for (const a of ['zatca.otp_submitted', 'zatca.compliance_certificate_received', 'zatca.tests_passed', 'zatca.phase_switched', 'zatca.test_failed']) {
       assert.ok(actions.includes(a), `${a} not logged`);
     }
+  });
+
+  // ---- the key-match check
+  const wizard = async (who) => {
+    assert.equal((await call('POST', '/api/zatca/phase2/otp', who, { otp: OTP })).status, 200);
+    assert.equal((await call('POST', '/api/zatca/phase2/tests', who)).body.status, 'tests_passed');
+  };
+  const completeProfile = async (who, vat) => assert.equal((await call('PUT', '/api/company', who, { ...A.profileLater, vatNumber: vat })).status, 200);
+
+  it('sandbox: a production certificate that is not ours is logged and the compliance certificate signs (sandbox-only workaround)', async () => {
+    const { certificateInfo } = await import('./x509.js');
+    const s = await call('GET', '/api/zatca/phase2', A.owner);
+    assert.equal(s.body.signingWorkaround, true);
+    const ob = await M.ZatcaOnboarding.findOne({ companyId: A.owner.companyId });
+    const doc = await M.Invoice.findOne({ companyId: A.owner.companyId, 'zatca.icv': 1 });
+    const used = /<ds:X509Certificate>([^<]+)</.exec(doc.zatca.xml)[1];
+    assert.equal(used, ob.complianceCertificate);
+    assert.notEqual(used, ob.productionCertificate);
+    assert.ok(certificateInfo(used));
+    const log = await M.AuditLog.findOne({ companyId: A.owner.companyId, action: 'zatca.key_mismatch_sandbox_workaround' });
+    assert.ok(log);
+  });
+
+  it('a production certificate that is ours signs as normal, with no workaround', async () => {
+    const C = { owner: B.owner };
+    // company B (still Phase 1) goes through the wizard with a matching production certificate
+    fake.prod = 'match';
+    await completeProfile(B.owner, '399999999999993');
+    await wizard(B.owner);
+    const f = await call('POST', '/api/zatca/phase2/finish', B.owner);
+    assert.equal(f.status, 200, JSON.stringify(f.body));
+    assert.equal(f.body.signingWorkaround, false);
+    const made = await issue(B.owner);
+    assert.equal(made.status, 201, JSON.stringify(made.body));
+    const ob = await M.ZatcaOnboarding.findOne({ companyId: B.owner.companyId });
+    const doc = await M.Invoice.findOne({ companyId: B.owner.companyId, 'zatca.icv': 1 });
+    assert.equal(/<ds:X509Certificate>([^<]+)</.exec(doc.zatca.xml)[1], ob.productionCertificate);
+    assert.equal(await M.AuditLog.countDocuments({ companyId: B.owner.companyId, action: /key_mismatch/ }), 0);
+    fake.prod = 'mismatch';
+    assert.ok(C);
+  });
+
+  it('simulation / production: a mismatch stops the setup, is logged, alerts support and does not switch the company', async () => {
+    const { User } = M;
+    const { signAuthToken } = await import('../utils/tokens.js');
+    const res = await call('POST', '/api/auth/signup', null, { email: 'owner-d@example.com', mobile: '0500000001', password: 'password123' });
+    assert.equal(res.status, 201);
+    const D = { owner: await User.findOne({ email: 'owner-d@example.com' }) };
+    D.owner.token = signAuthToken(D.owner);
+    await completeProfile(D.owner, '399999999999983');
+    await wizard(D.owner);
+    await M.ZatcaOnboarding.updateOne({ companyId: D.owner.companyId }, { $set: { environment: 'simulation' } });
+    const alerts = [];
+    const orig = console.error;
+    console.error = (m) => alerts.push(String(m));
+    let f;
+    try { f = await call('POST', '/api/zatca/phase2/finish', D.owner); } finally { console.error = orig; }
+    assert.equal(f.status, 409);
+    assert.equal(f.body.code, 'key_mismatch');
+    assert.match(f.body.error, /Support has been told/);
+    assert.ok(alerts.some((a) => /\[SUPPORT\].*does not match the signing key/.test(a)));
+    const co = await M.Company.findById(D.owner.companyId);
+    assert.equal(co.zatcaPhase, 1);
+    assert.equal(co.zatcaConnectedAt, undefined);
+    assert.ok(await M.AuditLog.findOne({ companyId: D.owner.companyId, action: 'zatca.key_mismatch' }));
+    const ob = await M.ZatcaOnboarding.findOne({ companyId: D.owner.companyId });
+    assert.equal(ob.status, 'tests_passed');
+    assert.equal(ob.productionCertificate, undefined);
+  });
+
+  it('the banner data: setup-started shows once the owner starts, and Phase 2 once connected', async () => {
+    const me = async (who) => (await call('GET', '/api/auth/me', who)).body.user.company.zatca;
+    assert.deepEqual(await me(A.owner), { phase: 2, setupStarted: true });
+    assert.deepEqual(await me(B.owner), { phase: 2, setupStarted: true });
   });
 
   it('shows the phase and connection to the owner for the dashboard', async () => {

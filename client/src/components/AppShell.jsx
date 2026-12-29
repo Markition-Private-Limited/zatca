@@ -7,6 +7,7 @@ import { useLang } from '../context/LanguageContext.jsx';
 import { cascadeIn, moveHighlight } from '../pageMotion.js';
 import { Bi, BiLines, ROLE_LABELS } from './Bilingual.jsx';
 import LanguagePicker from './LanguagePicker.jsx';
+import ZatcaBanner from './ZatcaBanner.jsx';
 import {
   IconDashboard,
   IconInvoices,
@@ -195,6 +196,7 @@ export default function AppShell({ children, en, ar }) {
             <span className="bell-dot" />
           </span>
         </div>
+        <ZatcaBanner />
         {children}
       </div>
     </div>

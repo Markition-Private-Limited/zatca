@@ -47,3 +47,9 @@ export function certificateInfo(certificate) {
     publicKeyDer: x.publicKey.export({ type: 'spki', format: 'der' }),
   };
 }
+
+// does this certificate belong to this private key? (the certificate's public key must be the key's own public key)
+export function certificateMatchesKey(certificate, privateKeyPem) {
+  const own = crypto.createPublicKey(crypto.createPrivateKey(privateKeyPem)).export({ type: 'spki', format: 'der' });
+  return Buffer.compare(certificateInfo(certificate).publicKeyDer, own) === 0;
+}

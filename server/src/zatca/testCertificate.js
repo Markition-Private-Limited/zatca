@@ -46,3 +46,19 @@ export function sampleDoc(overrides = {}) {
     ...overrides,
   };
 }
+
+// For tests only: a certificate for the public key inside a CSR, signed by a test CA (from makeTestMaterial)
+export function issueFromCsr(csrPem, ca) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zatca-test-'));
+  try {
+    const wrap = (b64) => `-----BEGIN CERTIFICATE-----\n${b64.match(/.{1,64}/g).join('\n')}\n-----END CERTIFICATE-----\n`;
+    fs.writeFileSync(path.join(dir, 'ca.pem'), wrap(ca.certificate));
+    fs.writeFileSync(path.join(dir, 'ca.key'), ca.privateKeyPem);
+    fs.writeFileSync(path.join(dir, 'r.csr'), csrPem);
+    const r = spawnSync('openssl', ['x509', '-req', '-in', path.join(dir, 'r.csr'), '-CA', path.join(dir, 'ca.pem'), '-CAkey', path.join(dir, 'ca.key'), '-CAcreateserial', '-days', '2', '-sha256', '-out', path.join(dir, 'out.pem')]);
+    if (r.status !== 0) throw new Error(`openssl failed: ${r.stderr}`);
+    return fs.readFileSync(path.join(dir, 'out.pem'), 'utf8').replace(/-----[A-Z ]+-----/g, '').replace(/\s+/g, '');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}

@@ -10,6 +10,7 @@ import { buildCsr } from './csr.js';
 import { FIRST_PREVIOUS_HASH, invoiceHash } from './xml.js';
 import { signInvoice } from './sign.js';
 import { decryptSecret } from './secretBox.js';
+import { chooseSigningCertificate } from './issue.js';
 
 // The guided setup, step by step. Every step is saved, so closing the page loses nothing; the company stays in Phase 1
 // and keeps invoicing until the last step finishes (only completeProduction() sets Phase 2).
@@ -55,7 +56,11 @@ export const loadOnboarding = (companyId) => ZatcaOnboarding.findOne({ companyId
 
 // what the screen may see: no key, no secret, no certificate text
 export async function publicStatus(company, deps = {}) {
-  const ob = await loadOnboarding(company._id);
+  const ob = await ZatcaOnboarding.findOne({ companyId: company._id }).select('+privateKeyEncrypted');
+  let signingWorkaround = false;
+  if (ob?.status === 'connected' && ob.privateKeyEncrypted && ob.productionCertificate) {
+    signingWorkaround = chooseSigningCertificate(ob, decryptSecret(ob.privateKeyEncrypted))?.workaround === true;
+  }
   const client = deps.client || defaultZatcaClient;
   return {
     environment: await requireAllowedEnvironment(),
@@ -64,6 +69,7 @@ export async function publicStatus(company, deps = {}) {
     connectedAt: company.zatcaConnectedAt || null,
     profileComplete: company.isProfileComplete(),
     configured: client.isConfigured ? client.isConfigured() : true,
+    signingWorkaround, // sandbox only: documents are signed with the compliance certificate (see issue.js)
     otpValidMinutes: OTP_VALID_MINUTES,
     status: ob ? ob.status : 'not_started',
     step: !ob ? 1 : { awaiting_otp: 1, compliance_certificate_received: 3, tests_passed: 4, connected: 5, failed: 1 }[ob.status],
@@ -89,6 +95,7 @@ export async function begin(company) {
       ob = await loadOnboarding(company._id);
     }
   }
+  await Company.updateOne({ _id: company._id }, { $set: { zatcaSetupStarted: true } });
   return ob;
 }
 
@@ -224,8 +231,8 @@ export async function runTests(company, { client = defaultZatcaClient, log = () 
 
 // ---- step 4
 
-export async function completeProduction(company, { client = defaultZatcaClient, log = () => {} } = {}) {
-  const ob = await ZatcaOnboarding.findOne({ companyId: company._id }).select('+complianceSecretEncrypted');
+export async function completeProduction(company, { client = defaultZatcaClient, log = () => {}, support = console.error } = {}) {
+  const ob = await ZatcaOnboarding.findOne({ companyId: company._id }).select('+complianceSecretEncrypted +privateKeyEncrypted');
   if (!ob || ob.status !== 'tests_passed') throw new HttpError(409, { code: 'WRONG_STEP', error: 'The test documents must all pass first.' });
   let issued;
   try {
@@ -240,6 +247,18 @@ export async function completeProduction(company, { client = defaultZatcaClient,
     await ZatcaOnboarding.updateOne({ _id: ob._id }, { $set: { lastError: { step: 4, code: err.code, message, at: new Date() } } });
     await log('zatca.production_certificate_failed', `${err.code}: ${message}`);
     throw new HttpError(err.code === 'not_configured' ? 503 : 422, { code: err.code, error: message });
+  }
+  // Before the company is switched: the production certificate must belong to the company's private key.
+  const chosen = chooseSigningCertificate({ productionCertificate: issued.certificate, complianceCertificate: ob.complianceCertificate, environment: ob.environment }, decryptSecret(ob.privateKeyEncrypted));
+  if (!chosen) {
+    const message = 'ZATCA’s production certificate does not belong to this company’s signing key, so the setup was stopped. Support has been told.';
+    await ZatcaOnboarding.updateOne({ _id: ob._id }, { $set: { lastError: { step: 4, code: 'key_mismatch', message, at: new Date() } } });
+    await log('zatca.key_mismatch', 'The production certificate does not match the private key. The company was NOT switched to Phase 2.');
+    support(`[SUPPORT] ZATCA production certificate does not match the signing key for company ${company._id} (${ob.environment})`);
+    throw new HttpError(409, { code: 'key_mismatch', error: message });
+  }
+  if (chosen.workaround) {
+    await log('zatca.key_mismatch_sandbox_workaround', 'Sandbox only: the production certificate does not match the key, so documents are signed with the compliance certificate.');
   }
   const now = new Date();
   const moved = await ZatcaOnboarding.updateOne(
@@ -269,5 +288,6 @@ export async function restart(company, { log = () => {} } = {}) {
     throw new HttpError(409, { code: 'ALREADY_CONNECTED', error: 'This company is already connected to ZATCA.' });
   }
   await ZatcaOnboarding.deleteOne({ _id: ob._id });
+  await Company.updateOne({ _id: company._id }, { $set: { zatcaSetupStarted: false } });
   await log('zatca.restarted', 'The setup was started again.');
 }

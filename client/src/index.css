@@ -1659,3 +1659,16 @@ button.new-invoice svg { width: 18px; height: 18px; flex: 0 0 auto; }
 .zs-tests li.failed .zs-mark { color: var(--error-text); }
 .zs-reason { display: block; margin-top: 4px; color: var(--error-text); font-weight: 400; }
 .zs-note { font-size: 12.5px; color: var(--text-muted); margin-top: 14px; }
+
+/* ---------- Phase 2 reminder banner (under the top bar, in the page flow; never covers content) ---------- */
+.zatca-banner { position: sticky; top: 0; z-index: 30; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 32px; background: #b3261e; color: #fff; font-size: 13.5px; line-height: 1.4; }
+.zatca-banner-text { flex: 1 1 260px; min-width: 0; }
+.zatca-banner .ar { line-height: 1.5; }
+.zatca-banner-btn { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 14px; border-radius: 8px; background: #fff; color: #b3261e; font-weight: 700; font-size: 13.5px; text-decoration: none; }
+.zatca-banner-btn:hover { background: #fdecea; }
+@media (max-width: 900px) { .zatca-banner { padding: 10px 16px; } .zatca-banner-btn { width: 100%; } }
+.zs-workaround { border-color: #e0a29d; background: #fffafa; }
+.zs-workaround p { margin: 6px 0 0; font-size: 13px; color: var(--text-muted); }
+
+/* the top bar's menus (language) open over the reminder banner, not under it */
+.main-area > .topbar { position: relative; z-index: 40; }
