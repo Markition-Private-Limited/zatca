@@ -40,3 +40,26 @@ export function passwordProblem(password) {
 
 // the address people reach the app at: used for the links in emails
 export const appUrl = () => (process.env.PUBLIC_BASE_URL || process.env.CLIENT_URL || `http://localhost:${process.env.PORT || 5000}`).replace(/\/$/, '');
+
+// ---- Saudi national address
+// Returns { field: message } for what is wrong. requireAll = every part must be there (a seller, or a business customer);
+// otherwise only what has been entered is checked.
+const ADDRESS_RULES = [
+  ['buildingNumber', 'building number', /^\d{4}$/, 'Building number must be exactly 4 digits.'],
+  ['streetName', 'street', null, ''],
+  ['district', 'district', null, ''],
+  ['city', 'city', null, ''],
+  ['postalCode', 'postal code', /^\d{5}$/, 'Postal code must be exactly 5 digits.'],
+  ['additionalNumber', 'additional number', /^\d{4}$/, 'Additional number must be exactly 4 digits.'],
+];
+// additional number is only checked when entered, even where the rest is required (the company profile asks for it separately)
+export function addressProblems(address = {}, { requireAll = false, requireAdditional = false } = {}) {
+  const out = {};
+  for (const [field, label, pattern, message] of ADDRESS_RULES) {
+    const v = typeof address?.[field] === 'string' ? address[field].trim() : '';
+    if (!v) {
+      if (requireAll && (field !== 'additionalNumber' || requireAdditional)) out[field] = `Enter the ${label}.`;
+    } else if (pattern && !pattern.test(v)) out[field] = message;
+  }
+  return out;
+}

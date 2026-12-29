@@ -1672,3 +1672,10 @@ button.new-invoice svg { width: 18px; height: 18px; flex: 0 0 auto; }
 
 /* the top bar's menus (language) open over the reminder banner, not under it */
 .main-area > .topbar { position: relative; z-index: 40; }
+
+/* ---------- internal note on a credit / debit note, and the address flag on customers ---------- */
+.internal-note { border-color: #e6d6a8; background: #fffdf5; }
+.internal-note-text { margin: 4px 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.internal-note-by, .internal-note-hint { margin: 0 0 4px; font-size: 12.5px; }
+.inv-field textarea { font: inherit; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; resize: vertical; min-height: 56px; }
+.address-flag { display: block; margin-top: 4px; font-size: 12px; font-weight: 600; color: #b3261e; }

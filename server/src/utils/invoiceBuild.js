@@ -102,7 +102,7 @@ export async function resolveBuyer({ companyId, body, invoiceType, existing, err
     const recordErrors = {};
     checkBuyer(buyer, invoiceType, recordErrors);
     if (Object.keys(recordErrors).length > 0 && !errors.customerId) {
-      errors.customerId = 'This customer’s record is incomplete for a standard tax invoice. Edit the customer first, or enter the buyer by hand.';
+      errors.customerId = 'This customer’s saved details break the rules for a standard tax invoice (see the flag on the Customers screen). Edit the customer first.';
     }
     return { buyer, customerId: customer._id };
   }

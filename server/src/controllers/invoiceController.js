@@ -4,7 +4,8 @@ import { Invoice, INVOICE_TYPES } from '../models/Invoice.js';
 import { Company } from '../models/Company.js';
 import { User } from '../models/User.js';
 import { loadSigningMaterial, sealPhase2 } from '../zatca/issue.js';
-import { ROLES } from '../constants/roles.js';
+import { PERMISSIONS, ROLES } from '../constants/roles.js';
+import { MAX_REASON_DETAILS, NOTE_REASON_BY_CODE, reasonText } from '../constants/noteReasons.js';
 import { audit } from '../models/AuditLog.js';
 import { getVatSettings } from '../utils/platformSettings.js';
 import { HttpError, isObjectId, str, validationFailed } from '../utils/http.js';
@@ -50,6 +51,14 @@ async function loadCompany(req, { logo = false } = {}) {
 }
 
 function requireIssuable(company) {
+  const bad = company.addressProblems();
+  if (Object.keys(bad).length) {
+    throw new HttpError(409, {
+      code: 'SELLER_ADDRESS_INVALID',
+      error: 'The company address breaks the Saudi address rules. Fix it in Company settings before issuing.',
+      fields: bad,
+    });
+  }
   if (!company.isProfileComplete()) {
     throw new HttpError(409, {
       code: 'PROFILE_INCOMPLETE',
@@ -97,6 +106,8 @@ async function detailOf(req, doc) {
     creditedHalalas: undefined,
     relatedNotes: [],
     createdByEmail: (await issuerEmails(o.companyId, [o]))[String(o.createdBy)] || '',
+    // the internal note is for workspace people who can see notes (not cashiers)
+    internalNote: PERMISSIONS[req.user?.role]?.notes && PERMISSIONS[req.user.role].notes !== 'none' ? o.internalNote : undefined,
     zatca: o.zatca ? { icv: o.zatca.icv, status: o.zatca.status, signedAt: o.zatca.signedAt } : undefined,
   };
   if (o.status === 'issued' && o.docType === 'invoice') {
@@ -367,9 +378,14 @@ export async function createNote(req, res) {
   const docType = str(body.docType);
   const errors = {};
   if (!['credit_note', 'debit_note'].includes(docType)) errors.docType = 'Choose credit note or debit note.';
-  const reason = str(body.reason);
-  if (!reason) errors.reason = 'Enter the reason for this note.';
-  else if (reason.length > 500) errors.reason = 'At most 500 characters.';
+  // the reason must be one of ZATCA's 5; details are optional
+  const reasonCode = str(body.reasonCode);
+  if (!NOTE_REASON_BY_CODE.has(reasonCode)) errors.reasonCode = 'Choose the reason for this note.';
+  const reasonDetails = str(body.reasonDetails);
+  if (reasonDetails.length > MAX_REASON_DETAILS) errors.reasonDetails = `At most ${MAX_REASON_DETAILS} characters.`;
+  const reason = reasonText(reasonCode, reasonDetails);
+  const internalText = str(body.internalNote);
+  if (internalText.length > 1000) errors.internalNote = 'At most 1000 characters.';
 
   const { lines: rawLines, itemIds } = await resolveLines({ companyId: req.user.companyId, body, existing: original, errors });
   if (Object.keys(errors).length) return validationFailed(res, errors);
@@ -443,6 +459,9 @@ export async function createNote(req, res) {
         originalInvoiceId: original._id,
         originalNumber: original.number,
         reason,
+        reasonCode,
+        reasonDetails,
+        ...(internalText ? { internalNote: { text: internalText, authorId: req.user._id, authorEmail: req.user.email, at: new Date() } } : {}),
       });
     });
   } catch (err) {
@@ -462,7 +481,9 @@ function requireIssued(doc) {
 
 async function pdfOf(req, doc) {
   const company = await Company.findById(doc.companyId).select('+logo');
-  return renderInvoicePdf(doc.toObject(), { logo: company?.logo?.data ? { data: company.logo.data } : null });
+  const plain = doc.toObject();
+  delete plain.internalNote; // never on the PDF
+  return renderInvoicePdf(plain, { logo: company?.logo?.data ? { data: company.logo.data } : null });
 }
 
 export async function invoicePdf(req, res) {

@@ -203,7 +203,7 @@ describe('ZATCA Phase 2 setup and signing', { skip }, () => {
       assert.equal(r.status, 201, JSON.stringify(r.body));
       made.push(r.body.invoice);
     }
-    const note = await call('POST', `/api/invoices/${made[0]._id || made[0].id}/notes`, A.owner, { docType: 'credit_note', reason: 'Returned', lines: [line()] });
+    const note = await call('POST', `/api/invoices/${made[0]._id || made[0].id}/notes`, A.owner, { docType: 'credit_note', reasonCode: '4', lines: [line()] });
     assert.equal(note.status, 201, JSON.stringify(note.body));
     const docs = await M.Invoice.find({ companyId: A.owner.companyId, 'zatca.icv': { $exists: true } }).sort({ 'zatca.icv': 1 });
     assert.deepEqual(docs.map((d) => d.zatca.icv), [1, 2, 3, 4]);

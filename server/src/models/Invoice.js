@@ -111,7 +111,16 @@ const invoiceSchema = new mongoose.Schema(
     // credit and debit notes
     originalInvoiceId: { type: mongoose.Schema.Types.ObjectId, ref: 'Invoice', index: true },
     originalNumber: { type: String, default: '' },
+    // one of ZATCA's 5 reasons (see constants/noteReasons.js) plus optional details; `reason` is the text that goes into the XML.
+    // Notes issued before the dropdown existed have free text in `reason` and no reasonCode.
     reason: { type: String, default: '' },
+    reasonCode: { type: String, default: '' },
+    reasonDetails: { type: String, default: '' },
+    // for people in the workspace only. It is never in the PDF, the XML, share links, emails or exports, and it is set once, when the note is issued.
+    internalNote: {
+      type: new mongoose.Schema({ text: String, authorId: mongoose.Schema.Types.ObjectId, authorEmail: String, at: Date }, { _id: false }),
+      default: undefined,
+    },
     // on an issued invoice: how much of it earlier credit notes have already taken back, in halalas
     creditedHalalas: { type: Number, default: 0 },
 

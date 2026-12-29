@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { isViewer } from '../access.js';
 import { Bi, BiLines, Message, PageTitle } from '../components/Bilingual.jsx';
 import { useToast } from '../components/Toast.jsx';
+import { FieldError } from '../components/RecordStates.jsx';
 
 const emptyAddress = {
   buildingNumber: '',
@@ -37,6 +38,7 @@ export default function CompanySetup() {
     : v.length < 15 ? { en: `Too short: ${v.length} of 15 digits.`, ar: `الرقم قصير: ${v.length} من 15 رقمًا.` }
     : { en: 'A VAT number ends with 3.', ar: 'الرقم الضريبي ينتهي بالرقم 3.' };
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({}); // from the server, per field (keys like "address.postalCode")
   const [success, setSuccess] = useState(null);
   const [loading, setLoading] = useState(false);
 
@@ -90,16 +92,22 @@ export default function CompanySetup() {
         address: { ...emptyAddress, ...company.address },
       });
       setStatus(company);
+      // details saved before the Saudi address rules existed: flagged here until they are fixed
+      setFieldErrors(Object.fromEntries(Object.entries(company.addressProblems || {}).map(([k, v]) => [`address.${k}`, v])));
     });
   }, []);
 
   const onField = (e) => setForm({ ...form, [e.target.name]: e.target.value });
   const onAddressField = (e) =>
-    setForm({ ...form, address: { ...form.address, [e.target.name]: e.target.value } });
+    {
+      setForm({ ...form, address: { ...form.address, [e.target.name]: e.target.value } });
+      setFieldErrors((x) => ({ ...x, [`address.${e.target.name}`]: undefined }));
+    }
 
   const onSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    setFieldErrors({});
     setSuccess(null);
     setVatTouched(true);
     if (vatProblem) { document.querySelector('input[name=vatNumber]')?.focus(); return; }
@@ -109,7 +117,8 @@ export default function CompanySetup() {
       setStatus(company);
       setSuccess({ en: 'Company profile saved.', ar: 'تم حفظ ملف الشركة.' });
     } catch (err) {
-      setError(err.data?.error || err.message);
+      setFieldErrors(err.data?.fields || {});
+      setError(err.data?.fields ? '' : err.data?.error || err.message);
     } finally {
       setLoading(false);
     }
@@ -195,34 +204,45 @@ export default function CompanySetup() {
             <BiLines en="Your registered business address for invoicing." ar="عنوان شركتك المسجل لأغراض الفوترة." />
           </p>
 
+          {Object.values(fieldErrors).some(Boolean) && (
+            <div className="error" role="alert">
+              <BiLines en="The saved address breaks the Saudi address rules (building number 4 digits, postal code 5 digits, additional number 4 digits). Fix it before the next invoice can be issued." ar="العنوان المحفوظ يخالف قواعد العنوان الوطني السعودي (رقم المبنى 4 أرقام، الرمز البريدي 5 أرقام، الرقم الإضافي 4 أرقام). صحّحه قبل إصدار الفاتورة التالية." />
+            </div>
+          )}
           <div className="row">
             <div>
               <label><Bi en="Building number" ar="رقم المبنى" /></label>
-              <input name="buildingNumber" value={form.address.buildingNumber} onChange={onAddressField} required />
+              <input name="buildingNumber" value={form.address.buildingNumber} onChange={onAddressField} required aria-invalid={Boolean(fieldErrors['address.buildingNumber'])} />
+              <FieldError text={fieldErrors['address.buildingNumber']} />
             </div>
             <div>
               <label><Bi en="Street name" ar="اسم الشارع" /></label>
-              <input name="streetName" value={form.address.streetName} onChange={onAddressField} required />
+              <input name="streetName" value={form.address.streetName} onChange={onAddressField} required aria-invalid={Boolean(fieldErrors['address.streetName'])} />
+              <FieldError text={fieldErrors['address.streetName']} />
             </div>
           </div>
           <div className="row">
             <div>
               <label><Bi en="District" ar="الحي" /></label>
-              <input name="district" value={form.address.district} onChange={onAddressField} required />
+              <input name="district" value={form.address.district} onChange={onAddressField} required aria-invalid={Boolean(fieldErrors['address.district'])} />
+              <FieldError text={fieldErrors['address.district']} />
             </div>
             <div>
               <label><Bi en="City" ar="المدينة" /></label>
-              <input name="city" value={form.address.city} onChange={onAddressField} required />
+              <input name="city" value={form.address.city} onChange={onAddressField} required aria-invalid={Boolean(fieldErrors['address.city'])} />
+              <FieldError text={fieldErrors['address.city']} />
             </div>
           </div>
           <div className="row">
             <div>
               <label><Bi en="Postal code" ar="الرمز البريدي" /></label>
-              <input name="postalCode" value={form.address.postalCode} onChange={onAddressField} required />
+              <input name="postalCode" value={form.address.postalCode} onChange={onAddressField} required aria-invalid={Boolean(fieldErrors['address.postalCode'])} />
+              <FieldError text={fieldErrors['address.postalCode']} />
             </div>
             <div>
               <label><Bi en="Additional number" ar="الرقم الإضافي" /></label>
-              <input name="additionalNumber" value={form.address.additionalNumber} onChange={onAddressField} required />
+              <input name="additionalNumber" value={form.address.additionalNumber} onChange={onAddressField} required aria-invalid={Boolean(fieldErrors['address.additionalNumber'])} />
+              <FieldError text={fieldErrors['address.additionalNumber']} />
             </div>
           </div>
 

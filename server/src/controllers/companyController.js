@@ -1,5 +1,6 @@
 import { Company } from '../models/Company.js';
-import { isValidVatNumber, isNonEmptyString } from '../utils/validators.js';
+import { isValidVatNumber, isNonEmptyString, addressProblems } from '../utils/validators.js';
+import { validationFailed } from '../utils/http.js';
 
 export async function getCompany(req, res) {
   const company = await Company.findById(req.user.companyId);
@@ -50,7 +51,10 @@ export async function updateCompany(req, res) {
         return res.status(400).json({ error: `Address field "${field}" cannot be empty.` });
       }
     }
-    company.address = { ...company.address.toObject(), ...address };
+    const merged = { ...company.address.toObject(), ...address };
+    const bad = addressProblems(merged);
+    if (Object.keys(bad).length) return validationFailed(res, Object.fromEntries(Object.entries(bad).map(([k, v]) => [`address.${k}`, v])));
+    company.address = merged;
   }
 
   await company.save();
@@ -68,6 +72,8 @@ function toPublicCompany(company) {
     trialEndsAt: company.trialEndsAt,
     isTrialActive: company.isTrialActive(),
     isProfileComplete: company.isProfileComplete(),
+    // existing details that break the Saudi address rules (shown on the settings screen; they block the next invoice)
+    addressProblems: company.addressProblems(),
     hasLogo: Boolean(company.logoUpdatedAt),
     logoUpdatedAt: company.logoUpdatedAt || null,
   };

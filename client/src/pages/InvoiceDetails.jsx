@@ -9,6 +9,8 @@ import { useLoad } from '../data/useLoad.js';
 import { plain, previewTotals, riyadhDate, sar, STATUS_KEY, typeLabel } from '../data/invoiceFormat.js';
 import { isViewer } from '../access.js';
 import InfoList from '../components/InfoList.jsx';
+import Dropdown from '../components/Dropdown.jsx';
+import { NOTE_REASONS, noteReason } from '../data/noteReasons.js';
 import Modal from '../components/Modal.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import { useToast } from '../components/Toast.jsx';
@@ -205,12 +207,25 @@ function Document({ inv, reload }) {
               ...(isNote
                 ? [
                     ['Original invoice', 'الفاتورة الأصلية', inv.originalInvoiceId ? <Link to={`/invoices/${inv.originalInvoiceId}`}>{inv.originalNumber}</Link> : inv.originalNumber],
-                    ['Reason', 'السبب', inv.reason],
+                    ['Reason', 'السبب', inv.reasonCode && noteReason(inv.reasonCode) ? <BiLines en={noteReason(inv.reasonCode).en} ar={noteReason(inv.reasonCode).ar} /> : inv.reason],
+                    ['Details', 'التفاصيل', inv.reasonDetails],
                   ]
                 : []),
             ].filter(([en, , v]) => v || en === 'Number' || en === 'Type')}
           />
         </section>
+        {isNote && inv.internalNote?.text && (
+          <section className="card doc-card internal-note">
+            <h2><Bi en="Internal note" ar="ملاحظة داخلية" /></h2>
+            <p className="internal-note-text" dir="auto">{inv.internalNote.text}</p>
+            <p className="muted internal-note-by">
+              <Bi en="Written by" ar="كتبها" /> <bdi>{inv.internalNote.authorEmail}</bdi> · {riyadhDate(inv.internalNote.at, true)}
+            </p>
+            <p className="muted internal-note-hint">
+              <BiLines en="Only people in your workspace see this. It is never on the PDF, the XML, the share link, emails or anything sent to ZATCA." ar="يراها العاملون في مساحة العمل فقط. لا تظهر أبدًا في ملف PDF أو XML أو رابط المشاركة أو البريد أو أي شيء يُرسل إلى هيئة الزكاة." />
+            </p>
+          </section>
+        )}
         <section className="card doc-card inv-totals">
           <h2><Bi en="Totals" ar="الإجماليات" /></h2>
           <dl>
@@ -463,7 +478,9 @@ function NoteModal({ inv, docType, rate, onClose, onDone }) {
       exemptionReasonCode: l.exemptionReasonCode || '',
     }))
   );
-  const [reason, setReason] = useState('');
+  const [reasonCode, setReasonCode] = useState('');
+  const [reasonDetails, setReasonDetails] = useState('');
+  const [internalNote, setInternalNote] = useState('');
   const [errors, setErrors] = useState({});
   const [failure, setFailure] = useState('');
   const [busy, setBusy] = useState(false);
@@ -477,7 +494,9 @@ function NoteModal({ inv, docType, rate, onClose, onDone }) {
     try {
       const { invoice } = await api.createNote(inv.id, {
         docType,
-        reason,
+        reasonCode,
+        reasonDetails,
+        internalNote,
         lines: lines.map(({ key, itemId, ...l }) => ({ ...l, itemId: itemId || undefined })),
       });
       onDone(invoice);
@@ -496,10 +515,28 @@ function NoteModal({ inv, docType, rate, onClose, onDone }) {
           ar={`${credit ? 'يخصم من' : 'يضيف إلى'} الفاتورة ${inv.number}، وهي فاتورة ${inv.invoiceType === 'standard' ? 'قياسية' : 'مبسطة'}، وكذلك هذا الإشعار.${credit ? ` المتبقي للإشعار الدائن: ${sar(inv.remainingToCredit)}.` : ''}`}
         />
       </p>
+      <div className="inv-field">
+        <span><Bi en="Reason (ZATCA)" ar="السبب (هيئة الزكاة)" /> <b className="required">*</b></span>
+        <Dropdown
+          label="Reason for this note"
+          placeholder={<Bi en="Choose a reason" ar="اختر السبب" />}
+          value={reasonCode}
+          onChange={(v) => { setReasonCode(v); setErrors((x) => ({ ...x, reasonCode: undefined })); }}
+          options={NOTE_REASONS.map((r) => ({ value: r.code, label: <BiLines en={r.en} ar={r.ar} />, short: r.code }))}
+        />
+        <FieldError text={errors.reasonCode} />
+      </div>
       <label className="inv-field">
-        <span><Bi en="Reason" ar="السبب" /> <b className="required">*</b></span>
-        <input type="text" dir="auto" maxLength={500} autoFocus value={reason} onChange={(e) => { setReason(e.target.value); setErrors((x) => ({ ...x, reason: undefined })); }} />
-        <FieldError text={errors.reason} />
+        <span><Bi en="Details (optional)" ar="تفاصيل (اختياري)" /></span>
+        <input type="text" dir="auto" maxLength={300} value={reasonDetails} onChange={(e) => { setReasonDetails(e.target.value); setErrors((x) => ({ ...x, reasonDetails: undefined })); }} />
+        <small><Bi en="Goes on the note and on its PDF, in the XML sent to ZATCA." ar="تظهر في الإشعار وفي ملف PDF الخاص به وفي ملف XML المرسل إلى الهيئة." /></small>
+        <FieldError text={errors.reasonDetails} />
+      </label>
+      <label className="inv-field">
+        <span><Bi en="Internal note (optional)" ar="ملاحظة داخلية (اختياري)" /></span>
+        <textarea dir="auto" rows={2} maxLength={1000} value={internalNote} onChange={(e) => { setInternalNote(e.target.value); setErrors((x) => ({ ...x, internalNote: undefined })); }} />
+        <small><Bi en="Only your workspace sees this. Never on the PDF, XML, share link or anything sent to ZATCA. It can't be changed after issuing." ar="يراها فريق مساحة العمل فقط. لا تظهر في PDF أو XML أو رابط المشاركة أو أي شيء يُرسل إلى الهيئة. لا يمكن تعديلها بعد الإصدار." /></small>
+        <FieldError text={errors.internalNote} />
       </label>
       <FieldError text={errors.lines} />
 
@@ -533,7 +570,7 @@ function NoteModal({ inv, docType, rate, onClose, onDone }) {
       {failure && <div className="error" role="alert"><Message text={failure} /></div>}
       <div className="modal-actions">
         <button type="button" disabled={busy} onClick={onClose}><Bi en="Cancel" ar="إلغاء" /></button>
-        <button type="button" className="primary" disabled={busy || !reason.trim()} onClick={submit}>
+        <button type="button" className="primary" disabled={busy || !reasonCode} onClick={submit}>
           <Bi en={busy ? 'Issuing…' : credit ? 'Issue credit note' : 'Issue debit note'} ar={busy ? 'جارٍ الإصدار…' : credit ? 'إصدار الإشعار الدائن' : 'إصدار الإشعار المدين'} />
         </button>
       </div>

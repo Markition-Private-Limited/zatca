@@ -1,5 +1,15 @@
 // Arabic for messages that reach the page as English text: what the server answers and what the forms check.
 const MESSAGES_AR = {
+  // note reasons, internal note, address rules
+  'Choose the reason for this note.': 'اختر سبب هذا الإشعار.',
+  'At most 300 characters.': '300 حرف كحد أقصى.',
+  'At most 1000 characters.': '1000 حرف كحد أقصى.',
+  'Building number must be exactly 4 digits.': 'يجب أن يتكون رقم المبنى من 4 أرقام بالضبط.',
+  'Postal code must be exactly 5 digits.': 'يجب أن يتكون الرمز البريدي من 5 أرقام بالضبط.',
+  'Additional number must be exactly 4 digits.': 'يجب أن يتكون الرقم الإضافي من 4 أرقام بالضبط.',
+  'The company address breaks the Saudi address rules. Fix it in Company settings before issuing.': 'عنوان الشركة يخالف قواعد العنوان الوطني السعودي. صحّحه في إعدادات الشركة قبل الإصدار.',
+  'The company address breaks the Saudi address rules. Fix it in Company settings before creating invoices.': 'عنوان الشركة يخالف قواعد العنوان الوطني السعودي. صحّحه في إعدادات الشركة قبل إنشاء الفواتير.',
+  'This customer’s saved details break the rules for a standard tax invoice (see the flag on the Customers screen). Edit the customer first.': 'بيانات هذا العميل المحفوظة تخالف قواعد الفاتورة الضريبية القياسية (انظر العلامة في شاشة العملاء). عدّل العميل أولًا.',
   // server
   'A user with this email already has an account.': 'يوجد حساب بالفعل لمستخدم بهذا البريد الإلكتروني.',
   'A valid email and role are required.': 'يلزم إدخال بريد إلكتروني صحيح واختيار دور.',

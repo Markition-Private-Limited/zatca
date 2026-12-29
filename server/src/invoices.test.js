@@ -300,8 +300,8 @@ describe('Invoices, notes, QR, PDF, sharing and reports', { skip }, () => {
 
     it('credit notes, debit notes and invoices share one run of numbers, and each company has its own', async () => {
       const a = await issueNow(A.owner, simplified());
-      const cn = await call('POST', `/api/invoices/${a.id}/notes`, A.owner, { docType: 'credit_note', reason: 'Returned', lines: [line()] });
-      const dn = await call('POST', `/api/invoices/${a.id}/notes`, A.owner, { docType: 'debit_note', reason: 'Extra', lines: [line()] });
+      const cn = await call('POST', `/api/invoices/${a.id}/notes`, A.owner, { docType: 'credit_note', reasonCode: '4', lines: [line()] });
+      const dn = await call('POST', `/api/invoices/${a.id}/notes`, A.owner, { docType: 'debit_note', reasonCode: '4', lines: [line()] });
       const n = (x) => Number(x.split('-')[1]);
       assert.match(cn.body.invoice.number, /^CN-\d{6}$/);
       assert.match(dn.body.invoice.number, /^DN-\d{6}$/);
@@ -363,15 +363,16 @@ describe('Invoices, notes, QR, PDF, sharing and reports', { skip }, () => {
       const orig = await issueNow(A.owner, standardBody([line({ unitPrice: 100 })])); // 115.00
       const noReason = await call('POST', `/api/invoices/${orig.id}/notes`, A.owner, { docType: 'credit_note', lines: [line({ unitPrice: 10 })] });
       assert.equal(noReason.status, 400);
-      assert.ok(noReason.body.fields.reason);
-      const ok = await call('POST', `/api/invoices/${orig.id}/notes`, A.owner, { docType: 'credit_note', reason: 'Goods returned', lines: [line({ unitPrice: 40 })], invoiceType: 'simplified' });
+      assert.ok(noReason.body.fields.reasonCode);
+      const ok = await call('POST', `/api/invoices/${orig.id}/notes`, A.owner, { docType: 'credit_note', reasonCode: '4', lines: [line({ unitPrice: 40 })], invoiceType: 'simplified' });
       assert.equal(ok.status, 201, JSON.stringify(ok.body));
       const n = ok.body.invoice;
       assert.equal(n.docType, 'credit_note');
       assert.equal(n.invoiceType, 'standard', 'same type as the original, whatever the request says');
       assert.equal(n.originalNumber, orig.number);
       assert.equal(String(n.originalInvoiceId), String(orig.id));
-      assert.equal(n.reason, 'Goods returned');
+      assert.equal(n.reasonCode, '4');
+      assert.equal(n.reason, 'In case of goods or services refund | عند ترجيع السلع أو الخدمات');
       assert.equal(n.buyer.vatNumber, '300000000000003');
       const detail = (await call('GET', `/api/invoices/${orig.id}`, A.owner)).body.invoice;
       assert.equal(detail.relatedNotes.length, 1);
@@ -379,9 +380,60 @@ describe('Invoices, notes, QR, PDF, sharing and reports', { skip }, () => {
       assert.equal(detail.remainingToCredit, 69);
     });
 
+
+    it('accepts only ZATCA’s 5 reasons, keeps the optional details, and refuses anything else', async () => {
+      const orig = await issueNow(A.owner, standardBody([line({ unitPrice: 100 })]));
+      const note = (body) => call('POST', `/api/invoices/${orig.id}/notes`, A.owner, { docType: 'credit_note', lines: [line({ unitPrice: 1 })], ...body });
+      for (const bad of [{}, { reasonCode: '' }, { reasonCode: '6' }, { reasonCode: '0' }, { reasonCode: 'Returned' }, { reasonCode: 4 }, { reason: 'Returned goods' }]) {
+        const r = await note(bad);
+        assert.equal(r.status, 400, JSON.stringify(bad));
+        assert.ok(r.body.fields.reasonCode);
+      }
+      assert.equal((await note({ reasonCode: '2', reasonDetails: 'x'.repeat(301) })).status, 400);
+      const ok = await note({ reasonCode: '5', reasonDetails: 'Buyer changed address' });
+      assert.equal(ok.status, 201, JSON.stringify(ok.body));
+      assert.equal(ok.body.invoice.reasonDetails, 'Buyer changed address');
+      assert.match(ok.body.invoice.reason, /^In case of change in Seller’s or Buyer’s information \| عند التعديل على بيانات المورد أو المشتري \| Buyer changed address$/);
+    });
+
+    it('the internal note: owner and accountant write it, viewer reads it, cashier never sees it, and it is not in the PDF or the share link', async () => {
+      const orig = await issueNow(A.owner, standardBody([line({ unitPrice: 100 })]));
+      const SECRET = 'Customer called on 28 Dec, approved by Ahmed';
+      const made = await call('POST', `/api/invoices/${orig.id}/notes`, A.accountant, { docType: 'credit_note', reasonCode: '1', internalNote: SECRET, lines: [line({ unitPrice: 5 })] });
+      assert.equal(made.status, 201, JSON.stringify(made.body));
+      const id = made.body.invoice.id;
+      assert.equal(made.body.invoice.internalNote.text, SECRET);
+      assert.equal(made.body.invoice.internalNote.authorEmail, 'accountant-a@example.com');
+      assert.ok(made.body.invoice.internalNote.at);
+      for (const who of [A.owner, A.accountant, A.viewer]) {
+        const d = (await call('GET', `/api/invoices/${id}`, who)).body.invoice;
+        assert.equal(d.internalNote?.text, SECRET);
+      }
+      const cashierView = await call('GET', `/api/invoices/${id}`, A.cashier);
+      assert.ok(!JSON.stringify(cashierView.body || '').includes(SECRET));
+      // not in lists, exports, the PDF or the share page
+      assert.ok(!JSON.stringify((await call('GET', '/api/invoices', A.owner)).body).includes(SECRET));
+      const pdf = await call('GET', `/api/invoices/${id}/pdf`, A.owner);
+      assert.ok(!pdf.body.toString('latin1').includes('Ahmed'));
+      const share = await call('POST', `/api/invoices/${id}/share`, A.owner);
+      const token = share.body.shareUrl.split('/').slice(-2)[0];
+      const pub = await call('GET', `/api/public/invoices/${token}/pdf`, null);
+      assert.equal(pub.status, 200);
+      assert.ok(!pub.body.toString('latin1').includes('Ahmed'));
+      assert.ok(!JSON.stringify(share.body).includes(SECRET));
+      // locked after issuing: no way to change or remove it
+      for (const method of ['PUT', 'PATCH']) {
+        const r = await call(method, `/api/invoices/${id}`, A.owner, { internalNote: 'changed' });
+        assert.ok([400, 403, 405, 409].includes(r.status));
+      }
+      assert.equal((await call('DELETE', `/api/invoices/${id}`, A.owner)).status >= 400, true);
+      assert.equal((await M.Invoice.findById(id)).internalNote.text, SECRET);
+      await assert.rejects(async () => { const d = await M.Invoice.findById(id); d.internalNote = { text: 'x' }; await d.save(); }, /cannot be changed/);
+    });
+
     it('a debit note against a simplified invoice is itself simplified', async () => {
       const orig = await issueNow(A.owner, simplified());
-      const r = await call('POST', `/api/invoices/${orig.id}/notes`, A.owner, { docType: 'debit_note', reason: 'Price correction', lines: [line({ unitPrice: 20 })] });
+      const r = await call('POST', `/api/invoices/${orig.id}/notes`, A.owner, { docType: 'debit_note', reasonCode: '4', lines: [line({ unitPrice: 20 })] });
       assert.equal(r.status, 201);
       assert.equal(r.body.invoice.invoiceType, 'simplified');
       assert.equal(r.body.invoice.docType, 'debit_note');
@@ -389,15 +441,15 @@ describe('Invoices, notes, QR, PDF, sharing and reports', { skip }, () => {
 
     it('refuses a credit note above the remaining balance, and accepts one for exactly what is left', async () => {
       const orig = await issueNow(A.owner, simplified([line({ unitPrice: 100 })])); // 115.00
-      const first = await call('POST', `/api/invoices/${orig.id}/notes`, A.owner, { docType: 'credit_note', reason: 'Part', lines: [line({ unitPrice: 60 })] }); // 69.00
+      const first = await call('POST', `/api/invoices/${orig.id}/notes`, A.owner, { docType: 'credit_note', reasonCode: '4', lines: [line({ unitPrice: 60 })] }); // 69.00
       assert.equal(first.status, 201);
-      const over = await call('POST', `/api/invoices/${orig.id}/notes`, A.owner, { docType: 'credit_note', reason: 'Too much', lines: [line({ unitPrice: 41 })] }); // 47.15 > 46.00
+      const over = await call('POST', `/api/invoices/${orig.id}/notes`, A.owner, { docType: 'credit_note', reasonCode: '4', lines: [line({ unitPrice: 41 })] }); // 47.15 > 46.00
       assert.equal(over.status, 409);
       assert.equal(over.body.code, 'OVER_BALANCE');
       assert.equal(over.body.remaining, 46);
-      const exact = await call('POST', `/api/invoices/${orig.id}/notes`, A.owner, { docType: 'credit_note', reason: 'Rest', lines: [line({ unitPrice: 40 })] }); // 46.00
+      const exact = await call('POST', `/api/invoices/${orig.id}/notes`, A.owner, { docType: 'credit_note', reasonCode: '4', lines: [line({ unitPrice: 40 })] }); // 46.00
       assert.equal(exact.status, 201, JSON.stringify(exact.body));
-      const nothingLeft = await call('POST', `/api/invoices/${orig.id}/notes`, A.owner, { docType: 'credit_note', reason: 'More', lines: [line({ unitPrice: 0.01 })] });
+      const nothingLeft = await call('POST', `/api/invoices/${orig.id}/notes`, A.owner, { docType: 'credit_note', reasonCode: '4', lines: [line({ unitPrice: 0.01 })] });
       assert.equal(nothingLeft.status, 409);
       // a refused attempt takes no number
       const all = await M.Invoice.find({ companyId: A.owner.companyId, sequence: { $type: 'number' } }).sort({ sequence: 1 }).select('sequence');
@@ -406,7 +458,7 @@ describe('Invoices, notes, QR, PDF, sharing and reports', { skip }, () => {
 
     it('two credit notes at the same moment can never add up to more than the invoice', async () => {
       const orig = await issueNow(A.owner, simplified([line({ unitPrice: 100 })])); // 115.00
-      const results = await Promise.all([1, 2, 3, 4].map(() => call('POST', `/api/invoices/${orig.id}/notes`, A.owner, { docType: 'credit_note', reason: 'Race', lines: [line({ unitPrice: 50 })] }))); // 57.50 each
+      const results = await Promise.all([1, 2, 3, 4].map(() => call('POST', `/api/invoices/${orig.id}/notes`, A.owner, { docType: 'credit_note', reasonCode: '4', lines: [line({ unitPrice: 50 })] }))); // 57.50 each
       assert.equal(results.filter((r) => r.status === 201).length, 2);
       assert.equal(results.filter((r) => r.status === 409).length, 2);
       const fresh = (await call('GET', `/api/invoices/${orig.id}`, A.owner)).body.invoice;
@@ -416,15 +468,15 @@ describe('Invoices, notes, QR, PDF, sharing and reports', { skip }, () => {
 
     it('only an issued invoice can have a note; notes can\'t have notes', async () => {
       const draft = (await call('POST', '/api/invoices', A.owner, simplified())).body.invoice;
-      assert.equal((await call('POST', `/api/invoices/${draft.id}/notes`, A.owner, { docType: 'credit_note', reason: 'x', lines: [line()] })).status, 409);
+      assert.equal((await call('POST', `/api/invoices/${draft.id}/notes`, A.owner, { docType: 'credit_note', reasonCode: '4', lines: [line()] })).status, 409);
       const orig = await issueNow(A.owner, simplified());
-      const note = (await call('POST', `/api/invoices/${orig.id}/notes`, A.owner, { docType: 'debit_note', reason: 'x', lines: [line()] })).body.invoice;
-      assert.equal((await call('POST', `/api/invoices/${note.id}/notes`, A.owner, { docType: 'credit_note', reason: 'x', lines: [line()] })).status, 409);
+      const note = (await call('POST', `/api/invoices/${orig.id}/notes`, A.owner, { docType: 'debit_note', reasonCode: '4', lines: [line()] })).body.invoice;
+      assert.equal((await call('POST', `/api/invoices/${note.id}/notes`, A.owner, { docType: 'credit_note', reasonCode: '4', lines: [line()] })).status, 409);
     });
 
     it('notes are locked, numbered, and have a QR code like invoices', async () => {
       const orig = await issueNow(A.owner, simplified());
-      const note = (await call('POST', `/api/invoices/${orig.id}/notes`, A.owner, { docType: 'credit_note', reason: 'x', lines: [line({ unitPrice: 10 })] })).body.invoice;
+      const note = (await call('POST', `/api/invoices/${orig.id}/notes`, A.owner, { docType: 'credit_note', reasonCode: '4', lines: [line({ unitPrice: 10 })] })).body.invoice;
       assert.ok(note.qr && note.uuid && note.number);
       assert.equal((await call('PUT', `/api/invoices/${note.id}`, A.owner, simplified())).status, 409);
       assert.equal((await call('DELETE', `/api/invoices/${note.id}`, A.owner)).status, 409);
@@ -432,7 +484,7 @@ describe('Invoices, notes, QR, PDF, sharing and reports', { skip }, () => {
 
     it('cashiers and viewers can\'t issue notes, accountants can', async () => {
       const orig = await issueNow(A.cashier, simplified());
-      const body = { docType: 'credit_note', reason: 'x', lines: [line({ unitPrice: 5 })] };
+      const body = { docType: 'credit_note', reasonCode: '4', lines: [line({ unitPrice: 5 })] };
       assert.equal((await call('POST', `/api/invoices/${orig.id}/notes`, A.cashier, body)).status, 403);
       assert.equal((await call('POST', `/api/invoices/${orig.id}/notes`, A.viewer, body)).status, 403);
       assert.equal((await call('POST', `/api/invoices/${orig.id}/notes`, A.accountant, body)).status, 201);
@@ -479,8 +531,8 @@ describe('Invoices, notes, QR, PDF, sharing and reports', { skip }, () => {
     it('renders a PDF for an invoice, a simplified invoice, a credit note and a debit note', async () => {
       const std = await issueNow(A.owner, standardBody([line(), line({ nameEn: 'Export', vatCategory: 'zero_rated', exemptionReasonCode: 'VATEX-SA-32' })]));
       const sim = await issueNow(A.owner, simplified());
-      const cn = (await call('POST', `/api/invoices/${std.id}/notes`, A.owner, { docType: 'credit_note', reason: 'سبب الإرجاع / Return', lines: [line({ unitPrice: 10 })] })).body.invoice;
-      const dn = (await call('POST', `/api/invoices/${sim.id}/notes`, A.owner, { docType: 'debit_note', reason: 'Extra', lines: [line({ unitPrice: 10 })] })).body.invoice;
+      const cn = (await call('POST', `/api/invoices/${std.id}/notes`, A.owner, { docType: 'credit_note', reasonCode: '4', lines: [line({ unitPrice: 10 })] })).body.invoice;
+      const dn = (await call('POST', `/api/invoices/${sim.id}/notes`, A.owner, { docType: 'debit_note', reasonCode: '4', lines: [line({ unitPrice: 10 })] })).body.invoice;
       for (const d of [std, sim, cn, dn]) {
         const r = await call('GET', `/api/invoices/${d.id}/pdf`, A.owner);
         assert.equal(r.status, 200);
@@ -733,7 +785,7 @@ describe('Invoices, notes, QR, PDF, sharing and reports', { skip }, () => {
         ['PUT', `/api/invoices/${draft.id}`, simplified()],
         ['DELETE', `/api/invoices/${draft.id}`],
         ['POST', `/api/invoices/${draft.id}/issue`],
-        ['POST', `/api/invoices/${inv.id}/notes`, { docType: 'credit_note', reason: 'x', lines: [line()] }],
+        ['POST', `/api/invoices/${inv.id}/notes`, { docType: 'credit_note', reasonCode: '4', lines: [line()] }],
       ]) {
         assert.equal((await call(method, path, B.owner, body)).status, 404, `${method} ${path}`);
       }
@@ -752,7 +804,7 @@ describe('Invoices, notes, QR, PDF, sharing and reports', { skip }, () => {
         assert.equal(r.status, 403);
         assert.equal(r.body.code, 'TRIAL_ENDED');
         assert.equal((await call('POST', '/api/invoices', A.cashier, { ...simplified(), issue: true })).status, 403);
-        assert.equal((await call('POST', `/api/invoices/${orig.id}/notes`, A.owner, { docType: 'credit_note', reason: 'x', lines: [line({ unitPrice: 1 })] })).status, 403);
+        assert.equal((await call('POST', `/api/invoices/${orig.id}/notes`, A.owner, { docType: 'credit_note', reasonCode: '4', lines: [line({ unitPrice: 1 })] })).status, 403);
         // viewing and downloading still work
         assert.equal((await call('GET', '/api/invoices', A.owner)).status, 200);
         assert.equal((await call('GET', `/api/invoices/${orig.id}`, A.owner)).status, 200);
@@ -769,6 +821,61 @@ describe('Invoices, notes, QR, PDF, sharing and reports', { skip }, () => {
       assert.equal((await call('POST', `/api/invoices/${draft.id}/issue`, A.owner)).status, 200);
     });
   });
+  // ------------------------------------------------------------ Saudi address rules
+  describe('Saudi address rules', () => {
+    const good = { buildingNumber: '1234', streetName: 'King Fahd Road', district: 'Olaya', city: 'Riyadh', postalCode: '12211', additionalNumber: '5678' };
+
+    it('refuses a seller address with a 3-digit building number, a 4-digit postal code or a bad additional number, with a message per field', async () => {
+      const cases = [
+        [{ buildingNumber: '123' }, 'address.buildingNumber', /exactly 4 digits/],
+        [{ buildingNumber: '12345' }, 'address.buildingNumber', /exactly 4 digits/],
+        [{ postalCode: '1221' }, 'address.postalCode', /exactly 5 digits/],
+        [{ postalCode: '12a11' }, 'address.postalCode', /exactly 5 digits/],
+        [{ additionalNumber: '567' }, 'address.additionalNumber', /exactly 4 digits/],
+      ];
+      for (const [change, field, message] of cases) {
+        const r = await call('PUT', '/api/company', A.owner, { address: { ...good, ...change } });
+        assert.equal(r.status, 400, JSON.stringify(change));
+        assert.match(r.body.fields[field], message);
+      }
+      assert.equal((await call('PUT', '/api/company', A.owner, { address: good })).status, 200);
+    });
+
+    it('refuses a customer with a 3-digit building number or a 4-digit postal code, and a business customer without a full address', async () => {
+      const base = { type: 'business', nameEn: 'Addr Co', vatNumber: '300000000000003', ...good };
+      for (const [change, field] of [[{ buildingNumber: '123' }, 'buildingNumber'], [{ postalCode: '1221' }, 'postalCode'], [{ additionalNumber: '12' }, 'additionalNumber'], [{ streetName: '' }, 'streetName'], [{ district: '' }, 'district'], [{ city: '' }, 'city']]) {
+        const r = await call('POST', '/api/customers', A.owner, { ...base, ...change });
+        assert.equal(r.status, 400, field);
+        assert.ok(r.body.fields[field], field);
+      }
+      const individual = await call('POST', '/api/customers', A.owner, { type: 'individual', nameEn: 'Person', postalCode: '1' });
+      assert.equal(individual.status, 400);
+      assert.equal((await call('POST', '/api/customers', A.owner, base)).status, 201);
+    });
+
+    it('flags saved records that break the rules and blocks the next standard invoice to that customer, and the next invoice from that seller', async () => {
+      // records saved before the rules existed (written straight to the database)
+      const old = await M.Customer.create({ companyId: A.owner.companyId, type: 'business', nameEn: 'Old Co', vatNumber: '300000000000003', address: { ...good, buildingNumber: '123', postalCode: '1221' } });
+      const list = (await call('GET', '/api/customers', A.owner)).body.customers;
+      const flagged = list.find((c) => c.id === String(old._id));
+      assert.ok(flagged.addressProblems.buildingNumber && flagged.addressProblems.postalCode);
+      assert.deepEqual(list.find((c) => c.nameEn === 'Addr Co').addressProblems, {});
+      const r = await call('POST', '/api/invoices', A.owner, { invoiceType: 'standard', customerId: String(old._id), lines: [line()], issue: true });
+      assert.equal(r.status, 400);
+      assert.match(r.body.fields.customerId, /saved details break the rules/);
+
+      const company = await M.Company.findById(A.owner.companyId);
+      const keep = company.address.toObject();
+      await M.Company.updateOne({ _id: company._id }, { $set: { 'address.postalCode': '1221' } });
+      assert.ok((await call('GET', '/api/company', A.owner)).body.company.addressProblems.postalCode);
+      const blocked = await call('POST', '/api/invoices', A.owner, simplified());
+      assert.equal(blocked.status, 409);
+      assert.match(blocked.body.error, /address/i);
+      await M.Company.updateOne({ _id: company._id }, { $set: { address: keep } });
+      assert.equal((await call('POST', '/api/invoices', A.owner, { ...simplified(), issue: true })).status, 201);
+    });
+  });
+
 });
 
 // ---------------------------------------------------------------- dashboard and reports (their own company, fresh numbers)
@@ -837,7 +944,7 @@ describe('Dashboard and reports', { skip }, () => {
     // this month: 200 + 100 (+VAT), a credit note of 50 (+VAT); a draft that must not count
     const a = await mk(D.owner, { invoiceType: 'simplified', lines: [line({ unitPrice: 200 })] }); // 230
     await mk(D.cashier, { invoiceType: 'simplified', lines: [line({ unitPrice: 100 })] }); // 115
-    const cn = await call('POST', `/api/invoices/${a.id}/notes`, D.owner, { docType: 'credit_note', reason: 'Return', lines: [line({ unitPrice: 50 })] }); // -57.50
+    const cn = await call('POST', `/api/invoices/${a.id}/notes`, D.owner, { docType: 'credit_note', reasonCode: '4', lines: [line({ unitPrice: 50 })] }); // -57.50
     assert.equal(cn.status, 201);
     await call('POST', '/api/invoices', D.owner, { invoiceType: 'simplified', lines: [line({ unitPrice: 9999 })] });
     // last month: one invoice of 1000 (+VAT) = 1150
@@ -905,9 +1012,9 @@ describe('Dashboard and reports', { skip }, () => {
     };
     const day = (d) => new Date(`2025-03-${d}T10:00:00Z`);
     const std = await mk({ invoiceType: 'simplified', lines: [line({ unitPrice: 100 }), line({ unitPrice: 50, vatCategory: 'zero_rated', exemptionReasonCode: 'VATEX-SA-32' }), line({ unitPrice: 30, vatCategory: 'exempt', exemptionReasonCode: 'VATEX-SA-29' })] }, day('05'));
-    const cnRes = await call('POST', `/api/invoices/${std.id}/notes`, D.owner, { docType: 'credit_note', reason: 'Return', lines: [line({ unitPrice: 20 }), line({ unitPrice: 10, vatCategory: 'zero_rated', exemptionReasonCode: 'VATEX-SA-32' })] });
+    const cnRes = await call('POST', `/api/invoices/${std.id}/notes`, D.owner, { docType: 'credit_note', reasonCode: '4', lines: [line({ unitPrice: 20 }), line({ unitPrice: 10, vatCategory: 'zero_rated', exemptionReasonCode: 'VATEX-SA-32' })] });
     await backdate(cnRes.body.invoice.id, day('06'));
-    const dnRes = await call('POST', `/api/invoices/${std.id}/notes`, D.owner, { docType: 'debit_note', reason: 'Extra', lines: [line({ unitPrice: 5 })] });
+    const dnRes = await call('POST', `/api/invoices/${std.id}/notes`, D.owner, { docType: 'debit_note', reasonCode: '4', lines: [line({ unitPrice: 5 })] });
     await backdate(dnRes.body.invoice.id, day('07'));
     await mk({ invoiceType: 'simplified', lines: [line({ unitPrice: 999 })] }, new Date('2025-04-02T10:00:00Z')); // outside the range
 
@@ -968,4 +1075,5 @@ describe('Dashboard and reports', { skip }, () => {
       assert.equal((await call('GET', path, D.accountant)).status, 200, path);
     }
   });
+
 });

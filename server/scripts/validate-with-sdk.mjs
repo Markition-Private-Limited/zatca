@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { signInvoice } from '../src/zatca/sign.js';
 import { FIRST_PREVIOUS_HASH } from '../src/zatca/xml.js';
 import { makeTestMaterial, sampleDoc } from '../src/zatca/testCertificate.js';
+import { reasonText } from '../src/constants/noteReasons.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const sdkSource = path.resolve(process.argv[2] || path.join(here, '../../zatca-einvoicing-sdk-Java-238-R3.4.9'));
@@ -39,7 +40,7 @@ for (const invoiceType of ['standard', 'simplified']) {
     const note = docType !== 'invoice';
     const doc = sampleDoc({
       invoiceType, docType, number: `TEST-${docType}`, uuid: crypto.randomUUID(), issuedAt: new Date(),
-      reason: note ? 'Compliance test' : '', originalNumber: note ? 'TEST-1' : '',
+      reason: note ? reasonText('4') : '', originalNumber: note ? 'TEST-1' : '',
       buyer: invoiceType === 'standard'
         ? { nameEn: 'Sample buyer', nameAr: 'مشتري تجريبي', vatNumber: '399999999800003', address: { buildingNumber: '1111', streetName: 'Sample Street', district: 'Sample District', city: 'Riyadh', postalCode: '11111', additionalNumber: '1111', country: 'SA' } }
         : { nameEn: '', nameAr: '', vatNumber: '', address: {} },

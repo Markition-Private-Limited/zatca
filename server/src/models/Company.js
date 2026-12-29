@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { addressProblems } from '../utils/validators.js';
 
 const addressSchema = new mongoose.Schema(
   {
@@ -49,8 +50,14 @@ companySchema.methods.isProfileComplete = function isProfileComplete() {
       this.legalNameAr &&
       this.vatNumber &&
       this.crNumber &&
-      isCompleteAddress(this.address)
+      isCompleteAddress(this.address) &&
+      Object.keys(this.addressProblems()).length === 0
   );
+};
+
+// what is wrong with the seller address (Saudi rules: 4-digit building number, 5-digit postal code, 4-digit additional number)
+companySchema.methods.addressProblems = function sellerAddressProblems() {
+  return addressProblems(this.address?.toObject ? this.address.toObject() : this.address, { requireAll: true, requireAdditional: true });
 };
 
 companySchema.methods.isTrialActive = function isTrialActive() {

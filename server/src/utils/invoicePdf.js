@@ -1,4 +1,5 @@
 import { COLORS, finish, heightOf, money, newDoc, pageNumbers, riyadhStamp, rule, text } from './pdfCommon.js';
+import { NOTE_REASON_BY_CODE } from '../constants/noteReasons.js';
 import { qrPng } from './qr.js';
 
 // The bilingual (Arabic + English) PDF of an issued invoice, credit note or debit note.
@@ -28,12 +29,12 @@ function addressLine(a = {}) {
 }
 
 // one row of a details table: English label | value | Arabic label
-function detailRow(doc, y, labelEn, labelAr, value, { bold = false } = {}) {
+function detailRow(doc, y, labelEn, labelAr, value, { bold = false, align = 'left' } = {}) {
   const LABEL_W = 118;
   const VALUE_W = W - LABEL_W * 2 - 16;
   const h = Math.max(13, heightOf(doc, value, VALUE_W, { size: 9, bold }) + 3);
   text(doc, labelEn, L + 6, y + 2, LABEL_W, { size: 7.5, color: COLORS.muted });
-  text(doc, value || '—', L + LABEL_W + 8, y + 1.5, VALUE_W, { size: 9, bold, align: 'left' });
+  text(doc, value || '—', L + LABEL_W + 8, y + 1.5, VALUE_W, { size: 9, bold, align });
   text(doc, labelAr, R - LABEL_W - 6, y + 1.5, LABEL_W, { size: 8, color: COLORS.muted, align: 'right' });
   return y + h;
 }
@@ -154,7 +155,15 @@ export async function renderInvoicePdf(invoice, { logo } = {}) {
   y = detailRow(doc, y, 'Invoice type', 'نوع الفاتورة', invoice.invoiceType === 'standard' ? 'Standard (B2B)' : 'Simplified (B2C)');
   if (isNote) {
     y = detailRow(doc, y, 'Original invoice', 'الفاتورة الأصلية', invoice.originalNumber, { bold: true });
-    y = detailRow(doc, y, 'Reason', 'السبب', invoice.reason);
+    const r = NOTE_REASON_BY_CODE.get(invoice.reasonCode);
+    if (r) {
+      // one of ZATCA's reasons: shown in both languages, with the details if any
+      y = detailRow(doc, y, 'Reason', 'السبب', r.en);
+      y = detailRow(doc, y, '', '', r.ar, { align: 'right' });
+      if (invoice.reasonDetails) y = detailRow(doc, y, 'Details', 'التفاصيل', invoice.reasonDetails);
+    } else {
+      y = detailRow(doc, y, 'Reason', 'السبب', invoice.reason); // a note issued before the list existed
+    }
   }
   if (invoice.reference) y = detailRow(doc, y, 'Reference', 'المرجع', invoice.reference);
   y += 4;

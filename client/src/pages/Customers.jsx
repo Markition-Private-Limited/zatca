@@ -163,6 +163,11 @@ export default function Customers() {
                       <td>
                         <Name className="item-name" {...names} />
                         {!c.isActive && <span className="inactive-pill"><Bi en="Deactivated" ar="غير نشط" /></span>}
+                        {Object.keys(c.addressProblems || {}).length > 0 && (
+                          <span className="address-flag" role="note" title={Object.values(c.addressProblems).join(' ')}>
+                            <Bi en="Address must be fixed before the next standard invoice" ar="يجب تصحيح العنوان قبل الفاتورة القياسية التالية" />
+                          </span>
+                        )}
                       </td>
                       <td>
                         <span className={`vat-pill ${c.type === 'business' ? 'b2b' : 'b2c'}`}><Bi {...CUSTOMER_KINDS[c.type]} /></span>
