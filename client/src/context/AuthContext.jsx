@@ -1,26 +1,39 @@
 import { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { api } from '../api/client.js';
-import { DEMO, DEMO_USER } from '../demo.js';
 
 const AuthContext = createContext(null);
 
-// Demo mode (see demo.js). The server still checks every API request, so nothing there is opened up.
-export const PREVIEW_USER = DEMO ? DEMO_USER : null;
+// development mode (npm run dev) only: whether someone signed out on purpose
+export const DEV_SIGNED_OUT_KEY = 'devSignedOut';
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(PREVIEW_USER);
-  const [loading, setLoading] = useState(!PREVIEW_USER);
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [dev, setDev] = useState(false);
 
   const refresh = useCallback(async () => {
-    if (PREVIEW_USER) return;
     try {
       const { user } = await api.me();
       setUser(user);
     } catch {
       setUser(null);
-    } finally {
-      setLoading(false);
     }
+    // Is this local development mode? The server says so only then; in a deployed app this is always "no".
+    try {
+      const status = await api.devStatus();
+      setDev(Boolean(status.enabled));
+      if (status.enabled) {
+        // signed out: sign in as the test owner, unless the person signed out on purpose
+        const signedIn = await api.me().then(() => true, () => false);
+        if (!signedIn && !sessionStorage.getItem(DEV_SIGNED_OUT_KEY)) {
+          const { user } = await api.devLogin();
+          setUser(user);
+        }
+      }
+    } catch {
+      setDev(false);
+    }
+    setLoading(false);
   }, []);
 
   useEffect(() => {
@@ -28,13 +41,13 @@ export function AuthProvider({ children }) {
   }, [refresh]);
 
   const logout = async () => {
-    if (PREVIEW_USER) return; // nothing to sign out of in preview mode
     await api.logout();
+    if (dev) sessionStorage.setItem(DEV_SIGNED_OUT_KEY, '1');
     setUser(null);
   };
 
   return (
-    <AuthContext.Provider value={{ user, setUser, loading, refresh, logout }}>
+    <AuthContext.Provider value={{ user, setUser, loading, refresh, logout, dev }}>
       {children}
     </AuthContext.Provider>
   );

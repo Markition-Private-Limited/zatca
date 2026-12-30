@@ -4,3 +4,9 @@ dist
 .env.*
 !.env.example
 *.log
+.dev-data
+
+# ZATCA SDK (downloaded by hand from the Developer Portal; never committed)
+/zatca-sdk/
+/zatca-einvoicing-sdk*/
+/Zatca*SDK*/

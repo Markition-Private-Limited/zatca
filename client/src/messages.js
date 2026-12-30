@@ -1,5 +1,15 @@
 // Arabic for messages that reach the page as English text: what the server answers and what the forms check.
 const MESSAGES_AR = {
+  // note reasons, internal note, address rules
+  'Choose the reason for this note.': 'اختر سبب هذا الإشعار.',
+  'At most 300 characters.': '300 حرف كحد أقصى.',
+  'At most 1000 characters.': '1000 حرف كحد أقصى.',
+  'Building number must be exactly 4 digits.': 'يجب أن يتكون رقم المبنى من 4 أرقام بالضبط.',
+  'Postal code must be exactly 5 digits.': 'يجب أن يتكون الرمز البريدي من 5 أرقام بالضبط.',
+  'Additional number must be exactly 4 digits.': 'يجب أن يتكون الرقم الإضافي من 4 أرقام بالضبط.',
+  'The company address breaks the Saudi address rules. Fix it in Company settings before issuing.': 'عنوان الشركة يخالف قواعد العنوان الوطني السعودي. صحّحه في إعدادات الشركة قبل الإصدار.',
+  'The company address breaks the Saudi address rules. Fix it in Company settings before creating invoices.': 'عنوان الشركة يخالف قواعد العنوان الوطني السعودي. صحّحه في إعدادات الشركة قبل إنشاء الفواتير.',
+  'This customer’s saved details break the rules for a standard tax invoice (see the flag on the Customers screen). Edit the customer first.': 'بيانات هذا العميل المحفوظة تخالف قواعد الفاتورة الضريبية القياسية (انظر العلامة في شاشة العملاء). عدّل العميل أولًا.',
   // server
   'A user with this email already has an account.': 'يوجد حساب بالفعل لمستخدم بهذا البريد الإلكتروني.',
   'A valid email and role are required.': 'يلزم إدخال بريد إلكتروني صحيح واختيار دور.',
@@ -9,6 +19,19 @@ const MESSAGES_AR = {
   'Company not found.': 'لم يتم العثور على الشركة.',
   'Company profile is incomplete. VAT number, CR number, legal names and address are required before invoices can be created.':
     'ملف الشركة غير مكتمل. يلزم إدخال الرقم الضريبي ورقم السجل التجاري والاسم القانوني باللغتين والعنوان قبل إنشاء الفواتير.',
+  'Complete the company details in Company settings first.': 'أكمل بيانات الشركة في إعدادات الشركة أولًا.',
+  'This company is already connected to ZATCA.': 'هذه الشركة مرتبطة بهيئة الزكاة والضريبة والجمارك بالفعل.',
+  'This step is already done. Continue with the next one.': 'هذه الخطوة منجزة بالفعل. تابع إلى الخطوة التالية.',
+  'This step was already done.': 'هذه الخطوة منجزة بالفعل.',
+  'Finish the previous step first.': 'أنجز الخطوة السابقة أولًا.',
+  'The test documents must all pass first.': 'يجب أن تنجح جميع مستندات الاختبار أولًا.',
+  'Enter the code from ZATCA’s portal.': 'أدخل الرمز من بوابة الهيئة.',
+  'A code has only letters and numbers.': 'يتكون الرمز من أحرف وأرقام فقط.',
+  'That code is not right. Check it on ZATCA’s portal and enter it again.': 'الرمز غير صحيح. تحقق منه في بوابة الهيئة وأدخله مرة أخرى.',
+  'That code has expired (a code lasts 1 hour). Create a new one on ZATCA’s portal and enter it.': 'انتهت صلاحية الرمز (الرمز صالح لمدة ساعة). أنشئ رمزًا جديدًا في بوابة الهيئة وأدخله.',
+  'ZATCA could not be reached. Wait a few minutes and try again.': 'تعذر الوصول إلى هيئة الزكاة والضريبة والجمارك. انتظر بضع دقائق ثم حاول مرة أخرى.',
+  'The connection to ZATCA is not set up on this server yet. Nothing was sent.': 'الربط مع هيئة الزكاة والضريبة والجمارك غير مُعدّ على هذا الخادم بعد. لم يتم إرسال شيء.',
+  'This company is set to Phase 2 but has no usable ZATCA certificate. Run the ZATCA setup again.': 'الشركة على المرحلة الثانية ولكن لا توجد شهادة صالحة. أعد إعداد الربط مع الهيئة.',
   'Email and password are required.': 'البريد الإلكتروني وكلمة المرور مطلوبان.',
   'Email, mobile number and password are required.': 'البريد الإلكتروني ورقم الجوال وكلمة المرور مطلوبة.',
   'Email, token and new password are required.': 'الرابط غير مكتمل، أو كلمة المرور الجديدة غير مدخلة.',
@@ -38,6 +61,12 @@ const MESSAGES_AR = {
   'You cannot remove yourself.': 'لا يمكنك إزالة نفسك.',
 
   // customers
+  'Enter your email address.': 'أدخل بريدك الإلكتروني.',
+  'Enter a valid email address.': 'أدخل بريدًا إلكترونيًا صحيحًا.',
+  'Enter your mobile number.': 'أدخل رقم جوالك.',
+  'Enter a valid mobile number.': 'أدخل رقم جوال صحيحًا.',
+  'Password must be at most 72 characters.': 'يجب ألا تزيد كلمة المرور عن 72 حرفًا.',
+  'Password must contain at least one letter and one number.': 'يجب أن تحتوي كلمة المرور على حرف ورقم على الأقل.',
   'Please correct the highlighted fields.': 'يرجى تصحيح الحقول المحددة.',
   'Customer not found.': 'لم يتم العثور على العميل.',
   'Choose business or individual.': 'اختر منشأة أو فردًا.',
@@ -141,6 +170,9 @@ const PATTERNS = [
     /^This credit note \(([\d.]+) SAR\) is more than what is left to credit on (\S+): ([\d.]+) SAR\.$/,
     (amount, number, left) => `مبلغ هذا الإشعار الدائن (${amount} ريال) أكبر من المتبقي للإشعار على ${number}: ${left} ريال.`,
   ],
+  [/^ZATCA did not accept the request\./, () => 'لم تقبل الهيئة الطلب.'],
+  [/^The ZATCA environment "(\w+)" is not allowed/, (e) => `بيئة الهيئة "${e}" غير مسموحة في هذا الإصدار. يُسمح بالبيئة التجريبية (sandbox) فقط.`],
+  [/^A test document failed: ([\s\S]*) Start again from Step 1 with a new code\.$/, (why) => `فشل أحد مستندات الاختبار: ${why} ابدأ من جديد من الخطوة 1 برمز جديد.`],
   [/^Address field/, () => 'أكمل جميع حقول العنوان.'],
 ];
 

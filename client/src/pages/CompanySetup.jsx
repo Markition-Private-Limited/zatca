@@ -1,13 +1,11 @@
 import { useText } from '../context/LanguageContext.jsx';
 import { useEffect, useState } from 'react';
 import { api, files } from '../api/client.js';
-import { DEMO } from '../demo.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { isViewer } from '../access.js';
 import { Bi, BiLines, Message, PageTitle } from '../components/Bilingual.jsx';
 import { useToast } from '../components/Toast.jsx';
-
-const LAYOUT_OPTIONS = { Standard: 'قياسي', Compact: 'مضغوط', Branded: 'بهوية الشركة' };
+import { FieldError } from '../components/RecordStates.jsx';
 
 const emptyAddress = {
   buildingNumber: '',
@@ -32,15 +30,20 @@ export default function CompanySetup() {
     address: emptyAddress,
   });
   const [status, setStatus] = useState(null);
+  const [vatTouched, setVatTouched] = useState(false);
+  const v = form.vatNumber;
+  const vatProblem = /^3\d{13}3$/.test(v) ? null
+    : !v ? { en: 'Enter your 15-digit VAT number.', ar: 'أدخل الرقم الضريبي المكوّن من 15 رقمًا.' }
+    : v[0] !== '3' ? { en: 'A VAT number starts with 3.', ar: 'الرقم الضريبي يبدأ بالرقم 3.' }
+    : v.length < 15 ? { en: `Too short: ${v.length} of 15 digits.`, ar: `الرقم قصير: ${v.length} من 15 رقمًا.` }
+    : { en: 'A VAT number ends with 3.', ar: 'الرقم الضريبي ينتهي بالرقم 3.' };
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({}); // from the server, per field (keys like "address.postalCode")
   const [success, setSuccess] = useState(null);
   const [loading, setLoading] = useState(false);
 
-  // The invoice layout preference is still a stub. The logo is real on a signed-in account: saved on the server and
-  // printed on the PDFs. (The demo site has no server, so there it only previews.)
+  // The logo is saved on the server and printed on the PDFs.
   const toast = useToast();
-  const [logoPreview, setLogoPreview] = useState(null);
-  const [layout, setLayout] = useState('Standard');
   const [logoError, setLogoError] = useState('');
   const [logoBusy, setLogoBusy] = useState(false);
   const isOwner = user.role === 'owner';
@@ -51,12 +54,6 @@ export default function CompanySetup() {
     input.value = '';
     if (!file) return;
     setLogoError('');
-    if (DEMO) {
-      const reader = new FileReader();
-      reader.onload = () => setLogoPreview(reader.result);
-      reader.readAsDataURL(file);
-      return;
-    }
     if (!['image/png', 'image/jpeg'].includes(file.type)) return setLogoError('The logo must be a PNG or JPG image.');
     if (file.size > 2 * 1024 * 1024) return setLogoError('The logo must be smaller than 2 MB.');
     setLogoBusy(true);
@@ -95,24 +92,33 @@ export default function CompanySetup() {
         address: { ...emptyAddress, ...company.address },
       });
       setStatus(company);
+      // details saved before the Saudi address rules existed: flagged here until they are fixed
+      setFieldErrors(Object.fromEntries(Object.entries(company.addressProblems || {}).map(([k, v]) => [`address.${k}`, v])));
     });
   }, []);
 
   const onField = (e) => setForm({ ...form, [e.target.name]: e.target.value });
   const onAddressField = (e) =>
-    setForm({ ...form, address: { ...form.address, [e.target.name]: e.target.value } });
+    {
+      setForm({ ...form, address: { ...form.address, [e.target.name]: e.target.value } });
+      setFieldErrors((x) => ({ ...x, [`address.${e.target.name}`]: undefined }));
+    }
 
   const onSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    setFieldErrors({});
     setSuccess(null);
+    setVatTouched(true);
+    if (vatProblem) { document.querySelector('input[name=vatNumber]')?.focus(); return; }
     setLoading(true);
     try {
       const { company } = await api.updateCompany(form);
       setStatus(company);
       setSuccess({ en: 'Company profile saved.', ar: 'تم حفظ ملف الشركة.' });
     } catch (err) {
-      setError(err.data?.error || err.message);
+      setFieldErrors(err.data?.fields || {});
+      setError(err.data?.fields ? '' : err.data?.error || err.message);
     } finally {
       setLoading(false);
     }
@@ -168,9 +174,23 @@ export default function CompanySetup() {
           <div className="row">
             <div>
               <label><Bi en="VAT number" ar="الرقم الضريبي" /></label>
-              <input name="vatNumber" value={form.vatNumber} onChange={onField} required pattern="3\d{13}3" />
-              <p style={{ fontSize: 12, color: 'var(--text-faint)', marginTop: 6 }}>
-                <BiLines en="Exactly 15 digits, starting and ending with 3." ar="15 رقمًا بالضبط، يبدأ وينتهي بالرقم 3." />
+              <input
+                name="vatNumber"
+                inputMode="numeric"
+                autoComplete="off"
+                maxLength={15}
+                value={form.vatNumber}
+                onChange={(e) => setForm({ ...form, vatNumber: e.target.value.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, '').slice(0, 15) })}
+                onBlur={() => setVatTouched(true)}
+                required
+                className={vatProblem && (vatTouched || form.vatNumber.length === 15) ? 'invalid' : ''}
+                aria-invalid={vatProblem && (vatTouched || form.vatNumber.length === 15) ? true : undefined}
+                aria-describedby="vat-help"
+              />
+              <p id="vat-help" className={vatProblem && (vatTouched || form.vatNumber.length === 15) ? 'field-error' : ''} style={vatProblem && (vatTouched || form.vatNumber.length === 15) ? { marginTop: 6 } : { fontSize: 12, color: 'var(--text-faint)', marginTop: 6 }}>
+                {vatProblem && (vatTouched || form.vatNumber.length === 15)
+                  ? <BiLines en={vatProblem.en} ar={vatProblem.ar} />
+                  : <BiLines en={`Exactly 15 digits, starting and ending with 3. (${form.vatNumber.length}/15)`} ar={`15 رقمًا بالضبط، يبدأ وينتهي بالرقم 3. (${form.vatNumber.length}/15)`} />}
               </p>
             </div>
             <div>
@@ -184,34 +204,45 @@ export default function CompanySetup() {
             <BiLines en="Your registered business address for invoicing." ar="عنوان شركتك المسجل لأغراض الفوترة." />
           </p>
 
+          {Object.values(fieldErrors).some(Boolean) && (
+            <div className="error" role="alert">
+              <BiLines en="The saved address breaks the Saudi address rules (building number 4 digits, postal code 5 digits, additional number 4 digits). Fix it before the next invoice can be issued." ar="العنوان المحفوظ يخالف قواعد العنوان الوطني السعودي (رقم المبنى 4 أرقام، الرمز البريدي 5 أرقام، الرقم الإضافي 4 أرقام). صحّحه قبل إصدار الفاتورة التالية." />
+            </div>
+          )}
           <div className="row">
             <div>
               <label><Bi en="Building number" ar="رقم المبنى" /></label>
-              <input name="buildingNumber" value={form.address.buildingNumber} onChange={onAddressField} required />
+              <input name="buildingNumber" value={form.address.buildingNumber} onChange={onAddressField} required aria-invalid={Boolean(fieldErrors['address.buildingNumber'])} />
+              <FieldError text={fieldErrors['address.buildingNumber']} />
             </div>
             <div>
               <label><Bi en="Street name" ar="اسم الشارع" /></label>
-              <input name="streetName" value={form.address.streetName} onChange={onAddressField} required />
+              <input name="streetName" value={form.address.streetName} onChange={onAddressField} required aria-invalid={Boolean(fieldErrors['address.streetName'])} />
+              <FieldError text={fieldErrors['address.streetName']} />
             </div>
           </div>
           <div className="row">
             <div>
               <label><Bi en="District" ar="الحي" /></label>
-              <input name="district" value={form.address.district} onChange={onAddressField} required />
+              <input name="district" value={form.address.district} onChange={onAddressField} required aria-invalid={Boolean(fieldErrors['address.district'])} />
+              <FieldError text={fieldErrors['address.district']} />
             </div>
             <div>
               <label><Bi en="City" ar="المدينة" /></label>
-              <input name="city" value={form.address.city} onChange={onAddressField} required />
+              <input name="city" value={form.address.city} onChange={onAddressField} required aria-invalid={Boolean(fieldErrors['address.city'])} />
+              <FieldError text={fieldErrors['address.city']} />
             </div>
           </div>
           <div className="row">
             <div>
               <label><Bi en="Postal code" ar="الرمز البريدي" /></label>
-              <input name="postalCode" value={form.address.postalCode} onChange={onAddressField} required />
+              <input name="postalCode" value={form.address.postalCode} onChange={onAddressField} required aria-invalid={Boolean(fieldErrors['address.postalCode'])} />
+              <FieldError text={fieldErrors['address.postalCode']} />
             </div>
             <div>
               <label><Bi en="Additional number" ar="الرقم الإضافي" /></label>
-              <input name="additionalNumber" value={form.address.additionalNumber} onChange={onAddressField} required />
+              <input name="additionalNumber" value={form.address.additionalNumber} onChange={onAddressField} required aria-invalid={Boolean(fieldErrors['address.additionalNumber'])} />
+              <FieldError text={fieldErrors['address.additionalNumber']} />
             </div>
           </div>
 
@@ -226,46 +257,33 @@ export default function CompanySetup() {
       </div>
 
       <div className="card">
-        <h3><Bi en="Branding & invoice layout" ar="الهوية البصرية وتخطيط الفاتورة" /></h3>
+        <h3><Bi en="Branding" ar="الهوية البصرية" /></h3>
         <p style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 0, marginBottom: 4 }}>
-          <BiLines
-            en={DEMO ? "Preview only — logo and layout preference aren't saved on this demo." : 'The logo is printed on your invoice PDFs. The layout preference is not saved yet.'}
-            ar={DEMO ? 'للمعاينة فقط — لا يُحفظ الشعار ولا التخطيط المفضل في هذا العرض التجريبي.' : 'يُطبع الشعار على ملفات PDF للفواتير. حفظ التخطيط المفضل غير متاح بعد.'}
-          />
+          <BiLines en="The logo is printed on your invoice PDFs." ar="يُطبع الشعار على ملفات PDF للفواتير." />
         </p>
         <fieldset disabled={readOnly} style={{ border: 'none', margin: 0, padding: 0 }}>
           <div className="row">
             <div>
               <label><Bi en="Company logo" ar="شعار الشركة" /></label>
-              {(DEMO || isOwner) && (
-                <input type="file" accept={DEMO ? 'image/*' : 'image/png,image/jpeg'} disabled={logoBusy} onChange={onLogoChange} />
+              {isOwner && (
+                <input type="file" accept="image/png,image/jpeg" disabled={logoBusy} onChange={onLogoChange} />
               )}
-              {!DEMO && <small className="logo-hint"><Bi en="PNG or JPG, under 2 MB" ar="PNG أو JPG، أقل من 2 ميجابايت" /></small>}
+              <small className="logo-hint"><Bi en="PNG or JPG, under 2 MB" ar="PNG أو JPG، أقل من 2 ميجابايت" /></small>
               {logoError && <small className="field-error" role="alert"><Message text={logoError} /></small>}
-              {(DEMO ? logoPreview : status?.hasLogo) && (
+              {status?.hasLogo && (
                 <div className="logo-current">
                   <img
-                    src={DEMO ? logoPreview : files.logo(status.logoUpdatedAt)}
+                    src={files.logo(status.logoUpdatedAt)}
                     alt={t('Company logo', 'شعار الشركة')}
                     style={{ marginTop: 10, maxHeight: 60, maxWidth: 200, borderRadius: 8, border: '0.8px solid var(--border)' }}
                   />
-                  {!DEMO && isOwner && (
+                  {isOwner && (
                     <button type="button" className="secondary" disabled={logoBusy} onClick={removeLogo}>
                       <Bi en="Remove logo" ar="إزالة الشعار" />
                     </button>
                   )}
                 </div>
               )}
-            </div>
-            <div>
-              <label><Bi en="Invoice layout preference" ar="التخطيط المفضل للفاتورة" /></label>
-              <select value={layout} onChange={(e) => setLayout(e.target.value)}>
-                {Object.entries(LAYOUT_OPTIONS).map(([en, ar]) => (
-                  <option key={en} value={en}>
-                    {t(en, ar)}
-                  </option>
-                ))}
-              </select>
             </div>
           </div>
         </fieldset>

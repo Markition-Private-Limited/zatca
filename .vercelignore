@@ -1,0 +1,6 @@
+zatca-sdk
+zatca-einvoicing-sdk*
+server/.env*
+client/cookies_owner.txt
+**/node_modules
+.dev-data

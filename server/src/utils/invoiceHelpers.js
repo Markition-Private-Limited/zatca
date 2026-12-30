@@ -103,7 +103,7 @@ export async function withNextSequence(companyId, write, { maxAttempts = 300 } =
     try {
       return await write(sequence);
     } catch (err) {
-      const clash = err?.code === 11000 && (err.keyPattern?.sequence || /sequence/.test(err.message || ''));
+      const clash = err?.code === 11000 && (err.keyPattern?.sequence || err.keyPattern?.['zatca.icv'] || /sequence|zatca\.icv/.test(err.message || ''));
       if (!clash) throw err;
       // someone else took this number first: wait a few milliseconds (a different time for each caller), try again
       await new Promise((r) => setTimeout(r, Math.random() * 8));

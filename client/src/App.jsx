@@ -1,20 +1,11 @@
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { AuthProvider, useAuth, PREVIEW_USER } from './context/AuthContext.jsx';
-import { DemoDataProvider } from './context/DemoDataContext.jsx';
+import { AuthProvider, useAuth } from './context/AuthContext.jsx';
 import { VatProvider } from './context/VatContext.jsx';
 import AppShell from './components/AppShell.jsx';
 import { ToastProvider } from './components/Toast.jsx';
 import LanguagePicker from './components/LanguagePicker.jsx';
 import { LanguageProvider } from './context/LanguageContext.jsx';
 import { canAccessRoute } from './access.js';
-import { DEMO } from './demo.js';
-
-// The deployed demo (no server) keeps its sample-data screens. Signed-in accounts get the screens that use real data.
-const Dashboard = DEMO ? DemoDashboard : RealDashboard;
-const Invoices = DEMO ? DemoInvoices : RealInvoices;
-const NewInvoice = DEMO ? DemoNewInvoice : RealNewInvoice;
-const InvoiceDetails = DEMO ? DemoInvoiceDetails : RealInvoiceDetails;
-const Reports = DEMO ? DemoReports : RealReports;
 
 import Signup from './pages/Signup.jsx';
 import Login from './pages/Login.jsx';
@@ -23,18 +14,13 @@ import ResetPassword from './pages/ResetPassword.jsx';
 import AcceptInvite from './pages/AcceptInvite.jsx';
 import CompanySetup from './pages/CompanySetup.jsx';
 import Team from './pages/Team.jsx';
-import DemoDashboard from './pages/Dashboard.jsx';
-import DemoInvoices from './pages/Invoices.jsx';
-import DemoNewInvoice from './pages/NewInvoice.jsx';
-import DemoInvoiceDetails from './pages/InvoiceDetails.jsx';
-import RealDashboard from './pages/real/Dashboard.jsx';
-import RealInvoices from './pages/real/Invoices.jsx';
-import RealNewInvoice from './pages/real/NewInvoice.jsx';
-import RealInvoiceDetails from './pages/real/InvoiceDetails.jsx';
-import RealReports from './pages/real/Reports.jsx';
+import Dashboard from './pages/Dashboard.jsx';
+import Invoices from './pages/Invoices.jsx';
+import NewInvoice from './pages/NewInvoice.jsx';
+import InvoiceDetails from './pages/InvoiceDetails.jsx';
 import Customers from './pages/Customers.jsx';
 import Items from './pages/Items.jsx';
-import DemoReports from './pages/Reports.jsx';
+import Reports from './pages/Reports.jsx';
 import ZatcaSettings from './pages/ZatcaSettings.jsx';
 
 // en and ar name the page in the top bar
@@ -55,15 +41,13 @@ function RequireAuth({ children, en, ar }) {
   return <AppShell en={en} ar={ar}>{children}</AppShell>;
 }
 
-// In demo mode the sign-in pages go straight to the dashboard.
-const signedOut = (page) => (PREVIEW_USER ? (
-  <Navigate to="/" replace />
-) : (
+// the sign-in pages
+const signedOut = (page) => (
   <>
     <div className="auth-lang"><LanguagePicker /></div>
     {page}
   </>
-));
+);
 
 function AppRoutes() {
   return (
@@ -172,13 +156,11 @@ export default function App() {
     <LanguageProvider>
     <AuthProvider>
       <VatProvider>
-      <DemoDataProvider>
         <ToastProvider>
           <BrowserRouter>
             <AppRoutes />
           </BrowserRouter>
         </ToastProvider>
-      </DemoDataProvider>
       </VatProvider>
     </AuthProvider>
     </LanguageProvider>

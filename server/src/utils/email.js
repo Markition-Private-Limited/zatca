@@ -14,9 +14,14 @@ function getTransporter() {
         : undefined,
     });
   } else {
-    // Dev fallback: logs the email to the console instead of sending it.
+    // No mail server set. On staging nothing is sent and nothing is logged but the subject (a reset or invite link must
+    // not end up in a log). In development the whole email is printed to the console.
     transporter = {
       sendMail: async (opts) => {
+        if (process.env.STAGING === 'true') {
+          console.log('EMAIL OFF (staging): not sent:', opts.subject);
+          return;
+        }
         console.log('--- EMAIL (dev stream) ---');
         console.log('To:', opts.to);
         console.log('Subject:', opts.subject);

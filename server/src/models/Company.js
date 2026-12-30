@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { addressProblems } from '../utils/validators.js';
 
 const addressSchema = new mongoose.Schema(
   {
@@ -21,6 +22,8 @@ function isCompleteAddress(address) {
 
 const companySchema = new mongoose.Schema(
   {
+    // true only for the development test company (see dev/devMode.js); never set for a real sign-up
+    isTestCompany: { type: Boolean, default: false },
     ownerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     legalNameEn: { type: String, trim: true, default: '' },
     legalNameAr: { type: String, trim: true, default: '' },
@@ -30,6 +33,11 @@ const companySchema = new mongoose.Schema(
     // the logo shown on PDFs: PNG or JPG under 2 MB, kept in the database (not loaded unless asked for)
     logo: { type: { data: Buffer, contentType: String }, select: false },
     logoUpdatedAt: { type: Date },
+    // 1 = Phase 1 (generation), 2 = Phase 2 (signed, integrated). Only the ZATCA wizard, when it finishes, sets 2.
+    zatcaPhase: { type: Number, enum: [1, 2], default: 1 },
+    zatcaConnectedAt: { type: Date },
+    // true once the owner has started the Phase 2 setup (used for the reminder banner)
+    zatcaSetupStarted: { type: Boolean, default: false },
     trialStartedAt: { type: Date, default: Date.now },
     trialEndsAt: { type: Date, required: true },
   },
@@ -42,8 +50,14 @@ companySchema.methods.isProfileComplete = function isProfileComplete() {
       this.legalNameAr &&
       this.vatNumber &&
       this.crNumber &&
-      isCompleteAddress(this.address)
+      isCompleteAddress(this.address) &&
+      Object.keys(this.addressProblems()).length === 0
   );
+};
+
+// what is wrong with the seller address (Saudi rules: 4-digit building number, 5-digit postal code, 4-digit additional number)
+companySchema.methods.addressProblems = function sellerAddressProblems() {
+  return addressProblems(this.address?.toObject ? this.address.toObject() : this.address, { requireAll: true, requireAdditional: true });
 };
 
 companySchema.methods.isTrialActive = function isTrialActive() {

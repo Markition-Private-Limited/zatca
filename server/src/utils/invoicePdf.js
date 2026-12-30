@@ -1,4 +1,5 @@
 import { COLORS, finish, heightOf, money, newDoc, pageNumbers, riyadhStamp, rule, text } from './pdfCommon.js';
+import { NOTE_REASON_BY_CODE } from '../constants/noteReasons.js';
 import { qrPng } from './qr.js';
 
 // The bilingual (Arabic + English) PDF of an issued invoice, credit note or debit note.
@@ -28,12 +29,12 @@ function addressLine(a = {}) {
 }
 
 // one row of a details table: English label | value | Arabic label
-function detailRow(doc, y, labelEn, labelAr, value, { bold = false } = {}) {
+function detailRow(doc, y, labelEn, labelAr, value, { bold = false, align = 'left' } = {}) {
   const LABEL_W = 118;
   const VALUE_W = W - LABEL_W * 2 - 16;
   const h = Math.max(13, heightOf(doc, value, VALUE_W, { size: 9, bold }) + 3);
   text(doc, labelEn, L + 6, y + 2, LABEL_W, { size: 7.5, color: COLORS.muted });
-  text(doc, value || '—', L + LABEL_W + 8, y + 1.5, VALUE_W, { size: 9, bold, align: 'left' });
+  text(doc, value || '—', L + LABEL_W + 8, y + 1.5, VALUE_W, { size: 9, bold, align });
   text(doc, labelAr, R - LABEL_W - 6, y + 1.5, LABEL_W, { size: 8, color: COLORS.muted, align: 'right' });
   return y + h;
 }
@@ -58,7 +59,8 @@ function partyRows(doc, y, party, { seller }) {
 }
 
 function lineTable(doc, y, invoice) {
-  const cols = [
+  const hasDiscount = invoice.lines.some((l) => Number(l.discount) > 0);
+  const allCols = [
     { key: 'n', w: 20, en: '#', ar: '', align: 'center' },
     { key: 'desc', w: 158, en: 'Description', ar: 'الوصف', align: 'left' },
     { key: 'qty', w: 36, en: 'Qty', ar: 'الكمية', align: 'right' },
@@ -69,6 +71,8 @@ function lineTable(doc, y, invoice) {
     { key: 'vat', w: 50, en: 'VAT', ar: 'الضريبة', align: 'right' },
     { key: 'tot', w: 59, en: 'Total', ar: 'الإجمالي', align: 'right' },
   ];
+  // no discount on this invoice: leave the column out and give its width to the description
+  const cols = hasDiscount ? allCols : allCols.filter((c) => c.key !== 'disc').map((c) => (c.key === 'desc' ? { ...c, w: c.w + 48 } : c));
   const xs = [];
   let acc = L;
   for (const c of cols) {
@@ -151,7 +155,15 @@ export async function renderInvoicePdf(invoice, { logo } = {}) {
   y = detailRow(doc, y, 'Invoice type', 'نوع الفاتورة', invoice.invoiceType === 'standard' ? 'Standard (B2B)' : 'Simplified (B2C)');
   if (isNote) {
     y = detailRow(doc, y, 'Original invoice', 'الفاتورة الأصلية', invoice.originalNumber, { bold: true });
-    y = detailRow(doc, y, 'Reason', 'السبب', invoice.reason);
+    const r = NOTE_REASON_BY_CODE.get(invoice.reasonCode);
+    if (r) {
+      // one of ZATCA's reasons: shown in both languages, with the details if any
+      y = detailRow(doc, y, 'Reason', 'السبب', r.en);
+      y = detailRow(doc, y, '', '', r.ar, { align: 'right' });
+      if (invoice.reasonDetails) y = detailRow(doc, y, 'Details', 'التفاصيل', invoice.reasonDetails);
+    } else {
+      y = detailRow(doc, y, 'Reason', 'السبب', invoice.reason); // a note issued before the list existed
+    }
   }
   if (invoice.reference) y = detailRow(doc, y, 'Reference', 'المرجع', invoice.reference);
   y += 4;
@@ -200,8 +212,10 @@ export async function renderInvoicePdf(invoice, { logo } = {}) {
     ty += h;
     if (!bold) rule(doc, ty, TX, R);
   };
-  totalRow('Total before discount', 'الإجمالي قبل الخصم', invoice.totals.grossTotal);
-  totalRow('Discount', 'الخصم', invoice.totals.totalDiscount);
+  if (Number(invoice.totals.totalDiscount) > 0) {
+    totalRow('Total before discount', 'الإجمالي قبل الخصم', invoice.totals.grossTotal);
+    totalRow('Discount', 'الخصم', invoice.totals.totalDiscount);
+  }
   totalRow('Total excluding VAT', 'الإجمالي غير شامل الضريبة', invoice.totals.subtotal);
   totalRow('Total VAT', 'إجمالي ضريبة القيمة المضافة', invoice.totals.totalVat);
   totalRow('Total including VAT', 'الإجمالي شامل الضريبة', invoice.totals.grandTotal, { bold: true });

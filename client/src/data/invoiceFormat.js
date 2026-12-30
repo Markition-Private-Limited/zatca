@@ -15,7 +15,7 @@ export const riyadhDate = (date, withTime) =>
   });
 export const riyadhToday = () => new Date(Date.now() + 3 * 3600 * 1000).toISOString().slice(0, 10);
 
-// the status badge and the type words are keyed the way the demo pages key them
+// the status badge and the type words are keyed by these names
 export const STATUS_KEY = { draft: 'Draft', issued: 'Issued' };
 export const typeKey = (docType, invoiceType) =>
   docType === 'credit_note' ? 'Credit Note' : docType === 'debit_note' ? 'Debit Note' : invoiceType === 'standard' ? 'Standard Tax Invoice' : 'Simplified Tax Invoice';

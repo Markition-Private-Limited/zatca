@@ -111,18 +111,44 @@ const invoiceSchema = new mongoose.Schema(
     // credit and debit notes
     originalInvoiceId: { type: mongoose.Schema.Types.ObjectId, ref: 'Invoice', index: true },
     originalNumber: { type: String, default: '' },
+    // one of ZATCA's 5 reasons (see constants/noteReasons.js) plus optional details; `reason` is the text that goes into the XML.
+    // Notes issued before the dropdown existed have free text in `reason` and no reasonCode.
     reason: { type: String, default: '' },
+    reasonCode: { type: String, default: '' },
+    reasonDetails: { type: String, default: '' },
+    // for people in the workspace only. It is never in the PDF, the XML, share links, emails or exports, and it is set once, when the note is issued.
+    internalNote: {
+      type: new mongoose.Schema({ text: String, authorId: mongoose.Schema.Types.ObjectId, authorEmail: String, at: Date }, { _id: false }),
+      default: undefined,
+    },
     // on an issued invoice: how much of it earlier credit notes have already taken back, in halalas
     creditedHalalas: { type: Number, default: 0 },
 
     shareToken: { type: String },
     sharedAt: { type: Date },
+
+    // Phase 2 only: the signed XML and its place in the company's unbroken chain (see zatca/issue.js)
+    zatca: {
+      type: new mongoose.Schema(
+        {
+          icv: { type: Number }, // counter value: 1, 2, 3 ... with no gaps
+          hash: { type: String }, // this document's hash
+          previousHash: { type: String }, // the hash of the document before it
+          xml: { type: String }, // the signed XML
+          status: { type: String, enum: ['pending_submission'] }, // sending to ZATCA is a later module
+          signedAt: { type: Date },
+        },
+        { _id: false }
+      ),
+      default: undefined,
+    },
   },
   { timestamps: true }
 );
 
 // No gaps and no duplicates: the database itself refuses a second document with the same number in one company.
 invoiceSchema.index({ companyId: 1, sequence: 1 }, { unique: true, partialFilterExpression: { sequence: { $type: 'number' } } });
+invoiceSchema.index({ companyId: 1, 'zatca.icv': 1 }, { unique: true, partialFilterExpression: { 'zatca.icv': { $type: 'number' } } });
 invoiceSchema.index({ companyId: 1, docDate: -1 });
 invoiceSchema.index({ companyId: 1, status: 1, docDate: -1 });
 invoiceSchema.index({ companyId: 1, createdBy: 1, docDate: -1 });

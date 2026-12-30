@@ -28,7 +28,7 @@ export function useLoad(fetcher, deps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
 
-  return { ...state, reload: () => run(false) };
+  return { ...state, reload: (keep) => run(keep === true) };
 }
 
 // a value that follows `value` after it has stopped changing for `ms`

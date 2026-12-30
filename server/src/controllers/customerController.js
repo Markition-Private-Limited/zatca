@@ -1,7 +1,7 @@
 import { Customer } from '../models/Customer.js';
 import { Invoice } from '../models/Invoice.js';
 import { CUSTOMER_ID_TYPES } from '../constants/vat.js';
-import { isValidVatNumber, isValidEmail } from '../utils/validators.js';
+import { isValidVatNumber, isValidEmail, addressProblems } from '../utils/validators.js';
 import { str, isObjectId, escapeRegex, validationFailed } from '../utils/http.js';
 
 // Every query below carries the signed-in user's companyId, taken from the server-side user record
@@ -20,6 +20,8 @@ const toJson = (c, inUse = false) => ({
   ...Object.fromEntries(ADDRESS_FIELDS.map((f) => [f, c.address?.[f] || ''])),
   phone: c.phone,
   email: c.email,
+  // saved details that break the address rules: flagged on screen, and they block the next standard invoice
+  addressProblems: addressProblems(c.address?.toObject ? c.address.toObject() : c.address, { requireAll: c.type === 'business', requireAdditional: c.type === 'business' }),
   isActive: c.isActive,
   inUse, // already used on an invoice: it can then only be deactivated, never deleted
   createdAt: c.createdAt,

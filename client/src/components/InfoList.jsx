@@ -1,5 +1,4 @@
 import { Bi, BiLines, ID_TYPES } from './Bilingual.jsx';
-import { addressOf } from '../invoicing.js';
 
 // Details with the label above the value. Each row is [English label, Arabic label, value].
 export default function InfoList({ rows }) {
@@ -28,4 +27,13 @@ export function customerRows(customer) {
     [id.en, id.ar, customer.idNumber],
     ['Address', 'العنوان', addressOf(customer)],
   ].filter(([, , value]) => value || business);
+}
+
+// "2201 Olaya St, Al Olaya, Riyadh 12211, Saudi Arabia", without the parts that are blank
+export function addressOf(customer) {
+  const { buildingNumber, street = customer.streetName, district, city, postalCode } = customer;
+  const parts = [[buildingNumber, street], [district], [city, postalCode]]
+    .map((part) => part.filter(Boolean).join(' '))
+    .filter(Boolean);
+  return parts.length ? [...parts, 'Saudi Arabia'].join(', ') : '';
 }
