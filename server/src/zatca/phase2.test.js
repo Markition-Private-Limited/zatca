@@ -160,3 +160,24 @@ describe('Certificate and key match', { skip: !opensslAvailable() && 'OpenSSL is
     assert.equal(chooseSigningCertificate({ ...sandbox, complianceCertificate: other.certificate, productionCertificate: other.certificate }, ours.privateKeyPem), null);
   });
 });
+
+describe('Certificate request without OpenSSL', { skip: !opensslAvailable() && 'OpenSSL is needed to compare' }, () => {
+  it('writes the same signed part as the OpenSSL way, and a signature OpenSSL accepts', async () => {
+    const { buildCsr, buildCsrWithOpenssl } = await import('./csr.js');
+    const { spawnSync } = await import('node:child_process');
+    const { privateKeyPem } = generateSigningKeyPair();
+    const company = { crNumber: '1010010000', vatNumber: '399999999900003', legalNameEn: 'Test Co & Sons', address: { streetName: 'Main St', city: 'Riyadh' } };
+    const der = (p) => Buffer.from(p.replace(/-----[A-Z ]+-----/g, '').replace(/\s+/g, ''), 'base64');
+    const signedPart = (d) => {
+      let o = 1; o += d[o] & 0x80 ? 1 + (d[o] & 0x7f) : 1;
+      let l = d[o + 1]; let h = 2;
+      if (l & 0x80) { const n = l & 0x7f; l = 0; for (let i = 0; i < n; i += 1) l = l * 256 + d[o + 2 + i]; h = 2 + n; }
+      return d.subarray(o, o + h + l);
+    };
+    const mine = buildCsr({ company, privateKeyPem, unitId: 'unit-1' });
+    const theirs = buildCsrWithOpenssl({ company, privateKeyPem, unitId: 'unit-1' });
+    assert.ok(signedPart(der(mine)).equals(signedPart(der(theirs))));
+    const v = spawnSync('openssl', ['req', '-verify', '-noout'], { input: mine, encoding: 'utf8' });
+    assert.match(`${v.stdout}${v.stderr}`, /verify OK/);
+  });
+});

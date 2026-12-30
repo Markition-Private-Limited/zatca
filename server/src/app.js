@@ -17,9 +17,14 @@ import { zatcaRoutes } from './routes/zatcaRoutes.js';
 import { publicPdf } from './controllers/invoiceController.js';
 import { wrap } from './utils/http.js';
 import { devRoutes } from './dev/devMode.js';
+import { requireCron, runDaily } from './cron.js';
 
 export function createApp({ zatca = {} } = {}) {
   const app = express();
+
+  // Behind Vercel (or any proxy) the real client address is in X-Forwarded-For; Vercel replaces that header itself, so a
+  // caller can't fake it. This makes req.ip the real address, for the login lockout and the audit log.
+  if (process.env.VERCEL || process.env.STAGING === 'true') app.set('trust proxy', 1);
 
   // The app is one site: the server also serves the screens, so the browser talks to the same address and needs no CORS.
   // CLIENT_URL is only for another address that is allowed to call the API (comma separated); normally it is left empty.
@@ -29,6 +34,9 @@ export function createApp({ zatca = {} } = {}) {
   app.use(cookieParser());
 
   app.get('/api/health', (_req, res) => res.json({ ok: true }));
+
+  // background work: only Vercel Cron Jobs can call it (see cron.js)
+  app.get('/api/cron/daily', requireCron, wrap(runDaily));
 
   // development tools: they answer only in local development mode (see dev/devMode.js), and say "off" otherwise
   app.use('/api/dev', devRoutes());

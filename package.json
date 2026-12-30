@@ -7,5 +7,9 @@
     "start": "npm run build --prefix client && npm start --prefix server",
     "dev": "node server/src/dev.js",
     "test": "npm test --prefix server"
+  },
+  "type": "module",
+  "engines": {
+    "node": "22.x"
   }
 }

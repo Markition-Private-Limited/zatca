@@ -122,6 +122,12 @@ async function resetWorkspace() {
 export function devRoutes() {
   const router = Router();
 
+  // on staging every development address refuses, even the status question
+  if (process.env.STAGING === 'true') {
+    router.use((_req, res) => res.status(403).json({ error: 'Development mode is off.' }));
+    return router;
+  }
+
   // always answers, so the screens can ask; it says "no" everywhere except local development
   router.get('/status', (req, res) => res.json({ enabled: devEnabled(req) }));
 
