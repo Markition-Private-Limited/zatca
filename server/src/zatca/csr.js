@@ -31,7 +31,7 @@ export function csrFields(company, unitId = crypto.randomUUID()) {
     country: 'SA',
     invoiceType: '1100', // standard and simplified
     location: clean([company.address?.streetName, company.address?.city].filter(Boolean).join(', ')).slice(0, 100) || 'Riyadh',
-    industry: INDUSTRY,
+    industry: clean(company.industry) || INDUSTRY, // the company's real industry (the setup asks for it); the fallback only covers old test calls
   };
 }
 

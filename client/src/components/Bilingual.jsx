@@ -15,6 +15,10 @@ export const TYPE_LABELS = {
 export const STATUS_LABELS = {
   Draft: { en: 'Draft', ar: 'مسودة' },
   Issued: { en: 'Issued', ar: 'صادرة' },
+  Pending: { en: 'Pending', ar: 'قيد الانتظار' },
+  Cleared: { en: 'Cleared', ar: 'تم التصريح' },
+  Reported: { en: 'Reported', ar: 'تم الإبلاغ' },
+  Rejected: { en: 'Rejected', ar: 'مرفوضة' },
 };
 export const CUSTOMER_TYPES = {
   B2B: { en: 'Business (B2B)', ar: 'منشأة (B2B)' },

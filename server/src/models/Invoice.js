@@ -76,6 +76,12 @@ const totalsSchema = new mongoose.Schema(
 );
 
 // Phase 1 only: a document is a Draft or Issued. (Cleared, Reported, Pending and Rejected belong to Phase 2.)
+export const ZATCA_STATUSES = Object.freeze(['pending_submission', 'pending', 'cleared', 'reported', 'rejected']);
+// ZATCA's message, kept in plain English and Arabic next to its original words
+const zatcaMessageSchema = new mongoose.Schema(
+  { type: String, code: String, category: String, original: String, id: String, en: String, ar: String, fieldEn: String, fieldAr: String, who: String },
+  { _id: false }
+);
 export const INVOICE_STATUSES = Object.freeze(['draft', 'issued']);
 export const DOC_TYPES = Object.freeze(['invoice', 'credit_note', 'debit_note']);
 export const INVOICE_TYPES = Object.freeze(['standard', 'simplified']);
@@ -124,6 +130,8 @@ const invoiceSchema = new mongoose.Schema(
     // on an issued invoice: how much of it earlier credit notes have already taken back, in halalas
     creditedHalalas: { type: Number, default: 0 },
 
+    // a corrected new document made from a rejected one (the rejected one stays as it is)
+    correctionOf: { type: mongoose.Schema.Types.ObjectId, ref: 'Invoice' },
     shareToken: { type: String },
     sharedAt: { type: Date },
 
@@ -135,10 +143,25 @@ const invoiceSchema = new mongoose.Schema(
           hash: { type: String }, // this document's hash
           previousHash: { type: String }, // the hash of the document before it
           xml: { type: String }, // the signed XML
-          status: { type: String, enum: ['pending_submission'] }, // sending to ZATCA is a later module
+          // pending (waiting for ZATCA, or being retried) | cleared | reported | rejected.
+          // "pending_submission" is what documents signed before sending existed carry; it means "pending".
+          status: { type: String, enum: ZATCA_STATUSES },
+          channel: { type: String, enum: ['clearance', 'reporting'] }, // standard: clearance (or reporting if ZATCA has clearance off); simplified: reporting
           signedAt: { type: Date },
+          attempts: { type: Number, default: 0 },
+          nextAttemptAt: { type: Date },
+          lastAttemptAt: { type: Date },
+          lockedUntil: { type: Date }, // one sender at a time per document
+          submittedAt: { type: Date }, // when ZATCA accepted it
+          clearedXml: { type: String }, // ZATCA's cleared document, exactly as returned
+          clearedQr: { type: String }, // the QR code inside the cleared document
+          clearedCopyMissing: { type: Boolean }, // ZATCA said "already submitted" and did not send the cleared copy back
+          duplicateAccepted: { type: Boolean }, // accepted because ZATCA said it already had it
+          warnings: { type: [zatcaMessageSchema], default: undefined },
+          errors: { type: [zatcaMessageSchema], default: undefined },
+          overdueAlertedAt: { type: Date }, // the 12-hour alert was raised
         },
-        { _id: false }
+        { _id: false, suppressReservedKeysWarning: true }
       ),
       default: undefined,
     },
@@ -151,6 +174,8 @@ invoiceSchema.index({ companyId: 1, sequence: 1 }, { unique: true, partialFilter
 invoiceSchema.index({ companyId: 1, 'zatca.icv': 1 }, { unique: true, partialFilterExpression: { 'zatca.icv': { $type: 'number' } } });
 invoiceSchema.index({ companyId: 1, docDate: -1 });
 invoiceSchema.index({ companyId: 1, status: 1, docDate: -1 });
+invoiceSchema.index({ 'zatca.status': 1, 'zatca.nextAttemptAt': 1 }); // the sender looks for what is waiting
+invoiceSchema.index({ companyId: 1, 'zatca.status': 1, docDate: -1 });
 invoiceSchema.index({ companyId: 1, createdBy: 1, docDate: -1 });
 invoiceSchema.index({ shareToken: 1 }, { unique: true, partialFilterExpression: { shareToken: { $type: 'string' } } });
 

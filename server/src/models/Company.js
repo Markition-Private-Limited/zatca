@@ -29,6 +29,7 @@ const companySchema = new mongoose.Schema(
     legalNameAr: { type: String, trim: true, default: '' },
     vatNumber: { type: String, trim: true, default: '' },
     crNumber: { type: String, trim: true, default: '' },
+    industry: { type: String, trim: true, maxlength: 100, default: '' }, // the real line of business, asked in the ZATCA setup and written into the certificate request
     address: { type: addressSchema, default: () => ({}) },
     // the logo shown on PDFs: PNG or JPG under 2 MB, kept in the database (not loaded unless asked for)
     logo: { type: { data: Buffer, contentType: String }, select: false },

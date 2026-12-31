@@ -1,5 +1,15 @@
 // Arabic for messages that reach the page as English text: what the server answers and what the forms check.
 const MESSAGES_AR = {
+  // ZATCA clearance and reporting
+  'Only an issued document has a PDF, a QR code and a share link.': 'المستند الصادر فقط له ملف PDF ورمز QR ورابط مشاركة.',
+  'Waiting for ZATCA clearance. A standard invoice can be downloaded, printed, emailed or shared only after ZATCA has cleared it.': 'بانتظار تصريح الهيئة. لا يمكن تنزيل الفاتورة الضريبية أو طباعتها أو إرسالها أو مشاركتها إلا بعد أن تصرّح بها الهيئة.',
+  'ZATCA rejected this document, so it can’t be downloaded, printed, emailed or shared. Issue a corrected invoice instead.': 'رفضت الهيئة هذا المستند، لذلك لا يمكن تنزيله أو طباعته أو إرساله أو مشاركته. أصدر فاتورة مصححة بدلًا منه.',
+  'Only a document that ZATCA rejected can be corrected this way.': 'يمكن تصحيح المستند المرفوض من الهيئة فقط بهذه الطريقة.',
+  'A correction must be the same kind of document as the rejected one.': 'يجب أن يكون التصحيح من نفس نوع المستند المرفوض.',
+  'A corrected note must belong to the same invoice as the rejected one.': 'يجب أن يتبع الإشعار المصحح نفس الفاتورة التي يتبعها المستند المرفوض.',
+  'Enter your industry, for example Retail or Restaurants.': 'أدخل نشاطك أو قطاعك، مثل Retail أو Restaurants.',
+  'The industry must be 2 to 100 characters.': 'يجب أن يتكون النشاط من 2 إلى 100 حرف.',
+  'Write the industry in English letters and numbers only.': 'اكتب النشاط بأحرف إنجليزية وأرقام فقط.',
   // note reasons, internal note, address rules
   'Choose the reason for this note.': 'اختر سبب هذا الإشعار.',
   'At most 300 characters.': '300 حرف كحد أقصى.',

@@ -2,7 +2,7 @@
 import { Link } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { useLoad } from '../data/useLoad.js';
-import { riyadhDate, sar, STATUS_KEY, typeLabel } from '../data/invoiceFormat.js';
+import { riyadhDate, sar, shownStatus, typeLabel } from '../data/invoiceFormat.js';
 import StatusBadge from './StatusBadge.jsx';
 import { Bi, BiLines } from './Bilingual.jsx';
 import { ErrorState, LoadingState } from './RecordStates.jsx';
@@ -27,7 +27,7 @@ export default function CustomerHistory({ customerId }) {
                   <td className="muted"><Bi {...typeLabel(inv.docType, inv.invoiceType)} /></td>
                   <td className="muted">{inv.status === 'draft' ? '—' : riyadhDate(inv.date)}</td>
                   <td className="num strong">{inv.docType === 'credit_note' ? '−' : ''}{sar(inv.grandTotal)}</td>
-                  <td><StatusBadge status={STATUS_KEY[inv.status]} /></td>
+                  <td><StatusBadge status={shownStatus(inv)} /></td>
                 </tr>
               ))}
             </tbody>

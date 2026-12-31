@@ -24,7 +24,9 @@ export const esc = (v) =>
   String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const amt = (n) => Number(n || 0).toFixed(2);
 const money = (n) => `<cbc:__ currencyID="SAR">${amt(n)}</cbc:__>`;
-const el = (name, n) => money(n).replace(/__/g, name);
+// unit prices keep their own decimals (the standard sets no limit on them); every other amount has 2
+const price = (n) => { const s = String(Number(n || 0)); return /\.\d{3,}/.test(s) ? Number(n).toFixed(Math.min(4, (s.split('.')[1] || '').length)) : amt(n); };
+const el = (name, n, kind) => (kind === 'price' ? `<cbc:${name} currencyID="SAR">${price(n)}</cbc:${name}>` : money(n).replace(/__/g, name));
 
 const pad = (n) => String(n).padStart(2, '0');
 // Date and time are written in UTC, with no zone letter (as in ZATCA's samples); the QR code carries the same instant
@@ -105,10 +107,11 @@ function taxSubtotals(lines) {
     const key = `${l.vatCategory}|${l.exemptionReasonCode || ''}|${Number(l.vatRate)}`;
     const g = groups.get(key) || { l, taxable: 0, vat: 0 };
     g.taxable += Math.round(Number(l.taxableAmount) * 100);
-    g.vat += Math.round(Number(l.vatAmount) * 100);
     groups.set(key, g);
   }
-  return [...groups.values()].map(({ l, taxable, vat }) => {
+  return [...groups.values()].map(({ l, taxable }) => {
+    // BT-117 = round(category taxable x rate), not the sum of the rounded line VATs (XML Implementation Standard, ch. 10)
+    const vat = Math.round(Number(((taxable * Number(l.vatRate)) / 100).toFixed(6)));
     const reason = l.vatCategory === 'standard' ? '' : `
                     ${l.exemptionReasonCode ? `<cbc:TaxExemptionReasonCode>${esc(l.exemptionReasonCode)}</cbc:TaxExemptionReasonCode>` : ''}
                     ${l.exemptionReasonEn ? `<cbc:TaxExemptionReason>${esc(l.exemptionReasonEn)}</cbc:TaxExemptionReason>` : ''}`;
@@ -153,7 +156,7 @@ function invoiceLine(l, i) {
             </cac:ClassifiedTaxCategory>
         </cac:Item>
         <cac:Price>
-            ${el('PriceAmount', l.unitPrice)}
+            ${el('PriceAmount', l.unitPrice, 'price')}
         </cac:Price>
     </cac:InvoiceLine>`;
 }

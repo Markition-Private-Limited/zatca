@@ -17,9 +17,13 @@ import { zatcaRoutes } from './routes/zatcaRoutes.js';
 import { publicPdf } from './controllers/invoiceController.js';
 import { wrap } from './utils/http.js';
 import { devRoutes } from './dev/devMode.js';
+import { configureSubmission } from './zatca/submission.js';
+import { cronRoutes } from './zatca/cronRoute.js';
 
 export function createApp({ zatca = {} } = {}) {
   const app = express();
+  // tests plug in a stand-in for ZATCA's gateway (and may turn the automatic send after issuing off)
+  configureSubmission({ client: zatca.submitClient, autoKick: zatca.autoSend });
 
   // The app is one site: the server also serves the screens, so the browser talks to the same address and needs no CORS.
   // CLIENT_URL is only for another address that is allowed to call the API (comma separated); normally it is left empty.
@@ -41,6 +45,7 @@ export function createApp({ zatca = {} } = {}) {
   app.use('/api/vat', vatRoutes);
   app.use('/api/reports', reportRoutes);
   app.use('/api/zatca', zatcaRoutes(zatca));
+  app.use('/api/cron', cronRoutes());
   // the one route without sign-in: a share link shows its own document and nothing else
   app.get('/api/public/invoices/:token/pdf', wrap(publicPdf));
 

@@ -20,14 +20,17 @@ const TEST_NAMES = {
   simplified_debit_note: { en: 'Simplified debit note', ar: 'إشعار مدين للفاتورة المبسطة' },
 };
 
+// the same three steps in the progress bar, the headings and the messages
 const STEPS = [
-  { en: 'Get a code', ar: 'الحصول على الرمز' },
-  { en: 'Compliance certificate', ar: 'شهادة الامتثال' },
+  { en: 'Get a one-time code', ar: 'الحصول على رمز لمرة واحدة' },
   { en: 'Test documents', ar: 'مستندات الاختبار' },
   { en: 'Connect', ar: 'الربط' },
 ];
+// the server counts 1 (code), 3 (tests), 4 (connect); the screen shows 1, 2, 3
+const SHOWN = { 1: 1, 3: 2, 4: 3 };
 
-function Steps({ current }) {
+function Steps({ current: serverStep }) {
+  const current = SHOWN[serverStep] || 1;
   return (
     <ol className="zs-steps">
       {STEPS.map((s, i) => (
@@ -63,6 +66,8 @@ function Tests({ tests }) {
 function Wizard({ s, reload }) {
   const { refresh } = useAuth();
   const [otp, setOtp] = useState('');
+  const [industry, setIndustry] = useState(s.industry || '');
+  const [industryError, setIndustryError] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [fieldError, setFieldError] = useState('');
@@ -71,12 +76,15 @@ function Wizard({ s, reload }) {
     setBusy(true);
     setError(null);
     setFieldError('');
+    setIndustryError('');
     try {
       await fn();
       setOtp('');
     } catch (err) {
-      if (err.data?.fields?.otp) setFieldError(err.data.fields.otp);
-      else setError(err.message);
+      const f = err.data?.fields || {};
+      if (f.otp) setFieldError(f.otp);
+      if (f.industry) setIndustryError(f.industry);
+      if (!f.otp && !f.industry) setError(err.message);
     } finally {
       setBusy(false);
       reload();
@@ -114,7 +122,13 @@ function Wizard({ s, reload }) {
             <input value={otp} onChange={(e) => setOtp(e.target.value)} autoComplete="off" spellCheck="false" dir="ltr" disabled={busy} className={fieldError ? 'invalid' : ''} />
             <FieldError text={fieldError} />
           </label>
-          <button type="button" disabled={busy} onClick={() => run(() => api.zatcaOtp(otp))}>
+          <label className="zs-otp">
+            <span><Bi en="Industry (required)" ar="النشاط / القطاع (مطلوب)" /></span>
+            <input value={industry} onChange={(e) => setIndustry(e.target.value)} autoComplete="off" spellCheck="false" dir="ltr" maxLength={100} placeholder="Retail" disabled={busy} className={industryError ? 'invalid' : ''} />
+            <small className="muted"><Bi en="English letters, e.g. Retail, Restaurants, Construction. It goes into the certificate request." ar="بأحرف إنجليزية، مثل Retail أو Restaurants أو Construction. يُكتب في طلب الشهادة." /></small>
+            <FieldError text={industryError} />
+          </label>
+          <button type="button" disabled={busy} onClick={() => run(() => api.zatcaOtp(otp, industry))}>
             {busy ? <Bi en="Please wait…" ar="يرجى الانتظار…" /> : <Bi en="Create the compliance certificate" ar="إنشاء شهادة الامتثال" />}
           </button>
           {s.status === 'failed' && (
@@ -152,6 +166,28 @@ function Wizard({ s, reload }) {
       {s.status === 'failed' && s.tests?.length > 0 && <Tests tests={s.tests} />}
       {error && <div className="error" role="alert"><Message text={error} /></div>}
       <p className="zs-note"><BiLines en="Until the last step finishes, your company stays in Phase 1 and invoices as before. Nothing here is sent to ZATCA Production." ar="إلى أن تنتهي الخطوة الأخيرة تبقى شركتك في المرحلة الأولى وتصدر الفواتير كما كانت. لا يُرسل شيء هنا إلى بيئة الإنتاج." /></p>
+    </div>
+  );
+}
+
+// the connection and what is waiting, each number linking to the matching invoices
+export function StatsCard({ stats }) {
+  const when = stats.lastSubmittedAt ? new Date(stats.lastSubmittedAt).toLocaleString('en-GB', { timeZone: 'Asia/Riyadh', hour12: false }) : null;
+  return (
+    <div className="card">
+      <h3 style={{ marginTop: 0 }}><Bi en="Sending to ZATCA" ar="الإرسال إلى الهيئة" /></h3>
+      <p className="muted" style={{ margin: '4px 0' }}>
+        <Bi en="Last successful submission:" ar="آخر إرسال ناجح:" /> <b>{when || <Bi en="none yet" ar="لا يوجد بعد" />}</b>
+      </p>
+      <div className="zatca-card-grid">
+        <Link className={`zatca-stat ${stats.pending ? 'is-wait' : ''}`} to="/invoices?status=pending"><strong>{stats.pending}</strong><Bi en="Pending" ar="قيد الانتظار" /></Link>
+        <Link className={`zatca-stat ${stats.rejected ? 'is-bad' : ''}`} to="/invoices?status=rejected"><strong>{stats.rejected}</strong><Bi en="Rejected" ar="مرفوضة" /></Link>
+      </div>
+      {stats.overdue > 0 && (
+        <div className="error" role="alert" style={{ marginTop: 10 }}>
+          <BiLines en={`${stats.overdue} simplified invoice(s) are still not reported ${stats.overdueAfterHours} hours after issue. Support has been told.`} ar={`${stats.overdue} فاتورة مبسطة لم يُبلَّغ عنها بعد مرور ${stats.overdueAfterHours} ساعة على إصدارها. تم إبلاغ الدعم.`} />
+        </div>
+      )}
     </div>
   );
 }
@@ -196,11 +232,13 @@ export default function ZatcaSettings() {
             </div>
             <p style={{ fontSize: 13.5, color: 'var(--text-muted)', marginTop: 8 }}>
               <BiLines
-                en={connected ? `Connected on ${date}. Environment: sandbox (testing only). Invoices are signed and kept, waiting to be sent to ZATCA.` : 'Your workspace is in Phase 1: invoices are generated in a compliant format with the Phase 1 QR code. Environment: sandbox (testing only).'}
-                ar={connected ? `تم الربط في ${date}. البيئة: التجريبية (sandbox) للاختبار فقط. تُوقَّع الفواتير وتُحفظ بانتظار إرسالها إلى الهيئة.` : 'مساحة عملك على المرحلة الأولى: تُصدر الفواتير بصيغة متوافقة مع رمز QR للمرحلة الأولى. البيئة: التجريبية (sandbox) للاختبار فقط.'}
+                en={connected ? `Connected on ${date}. Environment: sandbox (testing only). Invoices are signed and sent to ZATCA automatically.` : 'Your workspace is in Phase 1: invoices are generated in a compliant format with the Phase 1 QR code. Environment: sandbox (testing only).'}
+                ar={connected ? `تم الربط في ${date}. البيئة: التجريبية (sandbox) للاختبار فقط. تُوقَّع الفواتير وتُرسل إلى الهيئة تلقائيًا.` : 'مساحة عملك على المرحلة الأولى: تُصدر الفواتير بصيغة متوافقة مع رمز QR للمرحلة الأولى. البيئة: التجريبية (sandbox) للاختبار فقط.'}
               />
             </p>
           </div>
+
+          {connected && s.stats && <StatsCard stats={s.stats} />}
 
           {s.signingWorkaround && (
             <div className="card zs-workaround">
