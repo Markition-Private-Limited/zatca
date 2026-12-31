@@ -129,9 +129,14 @@ function lineTable(doc, y, invoice) {
   return cy + 8;
 }
 
-export async function renderInvoicePdf(invoice, { logo } = {}) {
+// xml: the document's XML to attach (a Phase 2 document): the PDF is then PDF/A-3 with that XML embedded
+export async function renderInvoicePdf(invoice, { logo, xml } = {}) {
   const title = titleFor(invoice.docType, invoice.invoiceType);
-  const doc = newDoc({ Title: `${title.en} ${invoice.number}`, Author: invoice.seller?.nameEn || '' });
+  const doc = newDoc({ Title: `${title.en} ${invoice.number}`, Author: invoice.seller?.nameEn || '' }, { pdfa: Boolean(xml) });
+  if (xml) {
+    const when = invoice.issuedAt ? new Date(invoice.issuedAt) : new Date();
+    doc.file(Buffer.from(xml, 'utf8'), { name: `${invoice.number}.xml`, type: 'application/xml', description: 'ZATCA e-invoice XML', relationship: 'Alternative', creationDate: when, modifiedDate: when });
+  }
   const isNote = invoice.docType !== 'invoice';
 
   // ---- header: logo, then the title in both languages

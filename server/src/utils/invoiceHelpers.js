@@ -1,6 +1,7 @@
 import { Invoice } from '../models/Invoice.js';
 import { ROLES } from '../constants/roles.js';
 import { escapeRegex, str } from './http.js';
+import { shareState, zatcaStatusOf } from '../zatca/status.js';
 
 export const NUMBER_PREFIX = { invoice: 'INV', credit_note: 'CN', debit_note: 'DN' };
 export const formatNumber = (docType, sequence) => `${NUMBER_PREFIX[docType]}-${String(sequence).padStart(6, '0')}`;
@@ -49,6 +50,11 @@ export function listFilter(req) {
   if (['invoice', 'credit_note', 'debit_note'].includes(q.docType)) filter.docType = q.docType;
   if (['standard', 'simplified'].includes(q.type)) filter.invoiceType = q.type;
   if (['draft', 'issued'].includes(q.status)) filter.status = q.status;
+  // Phase 2 statuses: pending, cleared, reported, rejected
+  if (['pending', 'cleared', 'reported', 'rejected'].includes(q.status)) {
+    filter.status = 'issued';
+    filter['zatca.status'] = q.status === 'pending' ? { $in: ['pending', 'pending_submission'] } : q.status;
+  }
 
   const range = {};
   if (isYmd(q.from)) range.$gte = riyadhDayStart(q.from);
@@ -66,7 +72,7 @@ export function listFilter(req) {
 }
 
 export const SUMMARY_FIELDS =
-  'number docType invoiceType status docDate issuedAt createdBy buyer.nameEn buyer.nameAr buyer.vatNumber customerId totals.subtotal totals.totalVat totals.grandTotal originalNumber reference createdAt';
+  'number docType invoiceType status docDate issuedAt createdBy buyer.nameEn buyer.nameAr buyer.vatNumber customerId totals.subtotal totals.totalVat totals.grandTotal originalNumber reference createdAt zatca.status zatca.channel zatca.overdueAlertedAt';
 
 export function summarize(doc) {
   return {
@@ -86,6 +92,9 @@ export function summarize(doc) {
     originalNumber: doc.originalNumber || '',
     reference: doc.reference || '',
     createdBy: doc.createdBy,
+    // Phase 2: pending | cleared | reported | rejected (null for Phase 1 and drafts)
+    zatcaStatus: doc.status === 'issued' ? zatcaStatusOf(doc.zatca) : null,
+    shareable: shareState(doc).allowed,
   };
 }
 

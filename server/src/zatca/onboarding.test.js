@@ -69,7 +69,7 @@ describe('ZATCA Phase 2 setup and signing', { skip }, () => {
         return { certificate: fake.prod === 'match' ? issueFromCsr(lastCsr, cert) : cert.certificate, secret: 'production-secret-value-456', requestId: '2002' };
       },
     };
-    server = createApp({ zatca: { client, buildCsr } }).listen(0);
+    server = createApp({ zatca: { client, buildCsr, autoSend: false } }).listen(0);
     base = `http://127.0.0.1:${server.address().port}`;
 
     for (const [who, email] of [[A, 'owner-a@example.com'], [B, 'owner-b@example.com']]) {
@@ -99,7 +99,7 @@ describe('ZATCA Phase 2 setup and signing', { skip }, () => {
   it('is for the owner only, and needs a sign-in', async () => {
     assert.equal((await call('GET', '/api/zatca/phase2', null)).status, 401);
     assert.equal((await call('GET', '/api/zatca/phase2', A.cashier)).status, 403);
-    assert.equal((await call('POST', '/api/zatca/phase2/otp', A.cashier, { otp: OTP })).status, 403);
+    assert.equal((await call('POST', '/api/zatca/phase2/otp', A.cashier, { otp: OTP, industry: 'Retail' })).status, 403);
   });
 
   it('starts on the sandbox in Phase 1, and sends an incomplete company to Company settings first', async () => {
@@ -126,16 +126,16 @@ describe('ZATCA Phase 2 setup and signing', { skip }, () => {
   });
 
   it('asks for a new code when the code is wrong or has expired, and keeps no trace of the code', async () => {
-    const bad = await call('POST', '/api/zatca/phase2/otp', A.owner, { otp: 'WRONG1' });
+    const bad = await call('POST', '/api/zatca/phase2/otp', A.owner, { otp: 'WRONG1', industry: 'Retail' });
     assert.equal(bad.status, 422);
     assert.equal(bad.body.code, 'wrong_otp');
     assert.match(bad.body.error, /not right/);
     fake.otpMode = 'expired';
-    const old = await call('POST', '/api/zatca/phase2/otp', A.owner, { otp: OTP });
+    const old = await call('POST', '/api/zatca/phase2/otp', A.owner, { otp: OTP, industry: 'Retail' });
     assert.equal(old.body.code, 'expired_otp');
     assert.match(old.body.error, /new one/);
     fake.otpMode = 'ok';
-    assert.equal((await call('POST', '/api/zatca/phase2/otp', A.owner, { otp: '' })).status, 400);
+    assert.equal((await call('POST', '/api/zatca/phase2/otp', A.owner, { otp: '', industry: 'Retail' })).status, 400);
     const ob = await M.ZatcaOnboarding.findOne({ companyId: A.owner.companyId });
     assert.equal(ob.status, 'awaiting_otp');
     assert.equal((await call('GET', '/api/zatca/phase2', A.owner)).body.phase, 1);
@@ -150,13 +150,13 @@ describe('ZATCA Phase 2 setup and signing', { skip }, () => {
   });
 
   it('step 1: with the right code the certificate is received, and the answer holds no secret', async () => {
-    const r = await call('POST', '/api/zatca/phase2/otp', A.owner, { otp: OTP });
+    const r = await call('POST', '/api/zatca/phase2/otp', A.owner, { otp: OTP, industry: 'Retail' });
     assert.equal(r.status, 200, JSON.stringify(r.body));
     assert.equal(r.body.status, 'compliance_certificate_received');
     assert.equal(r.body.tests.length, 6);
     const text = JSON.stringify(r.body);
     for (const bad of [OTP, 'secret', 'PRIVATE', 'MII', 'privateKey', 'csr']) assert.ok(!text.toLowerCase().includes(bad.toLowerCase()), `answer mentions ${bad}`);
-    assert.equal((await call('POST', '/api/zatca/phase2/otp', A.owner, { otp: OTP })).status, 409, 'not twice');
+    assert.equal((await call('POST', '/api/zatca/phase2/otp', A.owner, { otp: OTP, industry: 'Retail' })).status, 409, 'not twice');
   });
 
   it('step 2: a failed test document stops everything, shows ZATCA’s reason and needs a new start', async () => {
@@ -176,7 +176,7 @@ describe('ZATCA Phase 2 setup and signing', { skip }, () => {
   });
 
   it('runs all 6 documents (standard and simplified invoice, credit and debit note) and then connects', async () => {
-    assert.equal((await call('POST', '/api/zatca/phase2/otp', A.owner, { otp: OTP })).status, 200);
+    assert.equal((await call('POST', '/api/zatca/phase2/otp', A.owner, { otp: OTP, industry: 'Retail' })).status, 200);
     calls.length = 0;
     const t = await call('POST', '/api/zatca/phase2/tests', A.owner);
     assert.equal(t.body.status, 'tests_passed');
@@ -211,7 +211,7 @@ describe('ZATCA Phase 2 setup and signing', { skip }, () => {
     for (let i = 1; i < docs.length; i += 1) assert.equal(docs[i].zatca.previousHash, docs[i - 1].zatca.hash);
     for (const d of docs) {
       assert.equal(invoiceHash(d.zatca.xml), d.zatca.hash);
-      assert.equal(d.zatca.status, 'pending_submission');
+      assert.equal(d.zatca.status, 'pending');
       assert.equal(decodePhase2Qr(d.qr)[6].toString('utf8'), d.zatca.hash);
     }
     const detail = await call('GET', `/api/invoices/${docs[0]._id}`, A.owner);
@@ -256,7 +256,7 @@ describe('ZATCA Phase 2 setup and signing', { skip }, () => {
 
   // ---- the key-match check
   const wizard = async (who) => {
-    assert.equal((await call('POST', '/api/zatca/phase2/otp', who, { otp: OTP })).status, 200);
+    assert.equal((await call('POST', '/api/zatca/phase2/otp', who, { otp: OTP, industry: 'Retail' })).status, 200);
     assert.equal((await call('POST', '/api/zatca/phase2/tests', who)).body.status, 'tests_passed');
   };
   const completeProfile = async (who, vat) => assert.equal((await call('PUT', '/api/company', who, { ...A.profileLater, vatNumber: vat })).status, 200);

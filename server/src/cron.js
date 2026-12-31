@@ -1,12 +1,13 @@
 import crypto from 'node:crypto';
-import { Invoice } from './models/Invoice.js';
 import { ZatcaOnboarding } from './models/ZatcaOnboarding.js';
-import { certificateInfo, pemFromBase64 } from './zatca/x509.js';
+import { pemFromBase64 } from './zatca/x509.js';
+import { runZatcaJob } from './zatca/submission.js';
 
-// Background work. It runs from Vercel Cron Jobs (see vercel.json), never from timers inside the app: a serverless
-// function is not running between requests, so a timer would never fire.
-// Only Vercel can call it: Vercel sends "Authorization: Bearer <CRON_SECRET>" with every cron request. With no
-// CRON_SECRET set, nobody can call it.
+// Background work: ONE job. It runs from outside the app, never from timers inside it (a serverless function is not
+// running between requests): cron-job.org calls GET /api/cron/zatca every 5 minutes, and Vercel's own daily cron calls
+// /api/cron/daily as a backup. Both do exactly the same thing. Locally the same job runs every minute (startScheduler).
+// The caller sends the secret in a header, "Authorization: Bearer <CRON_SECRET>", never in the address. Anything else,
+// and any call while no CRON_SECRET is set, gets 401.
 const sameText = (a, b) => {
   const x = Buffer.from(String(a));
   const y = Buffer.from(String(b));
@@ -15,19 +16,12 @@ const sameText = (a, b) => {
 
 export function requireCron(req, res, next) {
   const secret = process.env.CRON_SECRET;
-  if (!secret || secret.length < 16) return res.status(403).json({ error: 'Not available.' });
+  if (!secret || secret.length < 16) return res.status(401).json({ error: 'Not allowed.' });
   if (!sameText(req.headers.authorization || '', `Bearer ${secret}`)) return res.status(401).json({ error: 'Not allowed.' });
   return next();
 }
 
 const DAY = 24 * 60 * 60 * 1000;
-
-// Phase 2 documents waiting to be sent to ZATCA. Sending (B2C reporting and its retries) is a later module, so for now
-// this only counts them, and the count is what that module will pick up.
-export async function pendingReporting() {
-  const waiting = await Invoice.countDocuments({ 'zatca.status': 'pending_submission' });
-  return { waiting, note: 'Sending to ZATCA is not built yet; these are only counted.' };
-}
 
 // Certificates that expire within 30 days (or already have): one line per company in the log, no secrets.
 export async function certificateReminders(now = new Date()) {
@@ -48,9 +42,15 @@ export async function certificateReminders(now = new Date()) {
   return { checked: list.length, expiringSoon: soon.length };
 }
 
-export async function runDaily(req, res) {
+// The one job: send what is waiting (in order, with the retry rules), raise the 12-hour alerts, remind about certificates.
+// A run that finds another one still going exits at once. It stops sending before the function's time limit.
+export async function runJob() {
   const started = Date.now();
-  const result = { reporting: await pendingReporting(), certificates: await certificateReminders() };
-  console.log('[CRON] daily done', JSON.stringify(result));
-  return res.json({ ok: true, ms: Date.now() - started, ...result });
+  const sending = await runZatcaJob();
+  const certificates = sending.skipped ? undefined : await certificateReminders();
+  const result = { ok: true, ms: Date.now() - started, sending, ...(certificates ? { certificates } : {}) };
+  console.log('[CRON] done', JSON.stringify(result));
+  return result;
 }
+
+export const runCron = async (req, res) => res.json(await runJob());

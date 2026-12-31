@@ -2,7 +2,7 @@
 // What is typed here is only a preview of the totals. The server works out the real figures when the invoice is saved
 // or issued, and the screens afterwards show those.
 import { useEffect, useState } from 'react';
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useText } from '../context/LanguageContext.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useVat } from '../context/VatContext.jsx';
@@ -68,7 +68,18 @@ function fromDraft(inv) {
 
 export default function NewInvoice() {
   const { id } = useParams();
+  const [params] = useSearchParams();
+  const correct = params.get('correct'); // a rejected invoice to correct: the form starts filled in from it
   const draft = useLoad(() => (id ? api.getInvoice(id) : Promise.resolve(null)), [id]);
+  const fix = useLoad(() => (correct && !id ? api.getCorrection(correct) : Promise.resolve(null)), [correct, id]);
+  if (correct && !id && fix.status === 'loading') return <div className="content wide-content"><LoadingState noun={{ en: 'the rejected invoice', ar: 'الفاتورة المرفوضة' }} /></div>;
+  if (correct && !id && fix.status === 'error') {
+    return (
+      <div className="content wide-content">
+        <ErrorState noun={{ en: 'the rejected invoice', ar: 'الفاتورة المرفوضة' }} error={fix.error} onRetry={fix.reload} />
+      </div>
+    );
+  }
   if (id && draft.status === 'loading') return <div className="content wide-content"><LoadingState noun={{ en: 'the draft', ar: 'المسودة' }} /></div>;
   if (id && draft.status === 'error') {
     return (
@@ -78,16 +89,16 @@ export default function NewInvoice() {
     );
   }
   if (id && draft.data.invoice.status !== 'draft') return <Navigate to={`/invoices/${id}`} replace />;
-  return <InvoiceForm existing={draft.data?.invoice} />;
+  return <InvoiceForm existing={draft.data?.invoice} correction={fix.data} />;
 }
 
-function InvoiceForm({ existing }) {
+function InvoiceForm({ existing, correction }) {
   const t = useText();
   const { user } = useAuth();
   const { vat } = useVat();
   const navigate = useNavigate();
   const toast = useToast();
-  const start = existing ? fromDraft(existing) : null;
+  const start = existing ? fromDraft(existing) : correction ? fromDraft(correction) : null;
 
   const [type, setType] = useState(start?.type || (user.role === 'cashier' ? 'simplified' : 'standard'));
   const [buyerMode, setBuyerMode] = useState(start?.buyerMode || (type === 'standard' ? 'saved' : 'none'));
@@ -187,7 +198,7 @@ function InvoiceForm({ existing }) {
     }
     setBusy(true);
     try {
-      const payload = { ...body(), ...(issue ? { issue: true } : {}) };
+      const payload = { ...body(), ...(issue ? { issue: true } : {}), ...(correction && !existing ? { correctionOf: correction.from.id } : {}) };
       const { invoice } = existing ? await api.updateInvoice(existing.id, payload) : await api.createInvoice(payload);
       setErrors({});
       toast(
@@ -212,7 +223,12 @@ function InvoiceForm({ existing }) {
   return (
     <div className="content wide-content">
       <div className="inv-title">
-        <Title en={existing ? 'Edit draft' : 'New invoice'} ar={existing ? 'تعديل المسودة' : 'فاتورة جديدة'} arClass="inv-title-ar" />
+        <Title en={existing ? 'Edit draft' : correction ? 'Corrected invoice' : 'New invoice'} ar={existing ? 'تعديل المسودة' : correction ? 'فاتورة مصححة' : 'فاتورة جديدة'} arClass="inv-title-ar" />
+        {correction && !existing && (
+          <p className="muted">
+            <BiLines en={`Filled in from ${correction.from.number}, which ZATCA rejected. Fix what ZATCA asked for, then issue. This is a brand-new invoice with its own number.`} ar={`معبأة من ${correction.from.number} التي رفضتها الهيئة. صحّح ما طلبته الهيئة ثم أصدر. هذه فاتورة جديدة برقم خاص بها.`} />
+          </p>
+        )}
         <En><p>Fill in the details and issue the invoice.</p></En>
         <p><Ar>أدخل التفاصيل ثم أصدر الفاتورة.</Ar></p>
       </div>

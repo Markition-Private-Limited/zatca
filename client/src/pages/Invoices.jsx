@@ -5,7 +5,7 @@ import { useText } from '../context/LanguageContext.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api, files } from '../api/client.js';
 import { useLoad, useDebounced } from '../data/useLoad.js';
-import { riyadhDate, sar, STATUS_KEY, typeLabel } from '../data/invoiceFormat.js';
+import { riyadhDate, sar, shownStatus, typeLabel } from '../data/invoiceFormat.js';
 import { isViewer } from '../access.js';
 import Dropdown from '../components/Dropdown.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
@@ -14,7 +14,7 @@ import { Ar, Bi, BiLines, En, Name, PageTitle } from '../components/Bilingual.js
 import { IconCalendar, IconDocument, IconDownload, IconEye, IconPlus, IconReceipt, IconSearch } from '../components/icons.jsx';
 
 const pick = (all, list) => [{ value: '', label: <Bi {...all} /> }, ...list.map(([value, en, ar]) => ({ value, label: <Bi en={en} ar={ar} /> }))];
-const STATUS_CHOICES = pick({ en: 'All statuses', ar: 'جميع الحالات' }, [['draft', 'Draft', 'مسودة'], ['issued', 'Issued', 'صادرة']]);
+const STATUS_CHOICES = pick({ en: 'All statuses', ar: 'جميع الحالات' }, [['draft', 'Draft', 'مسودة'], ['issued', 'Issued', 'صادرة'], ['pending', 'Pending', 'قيد الانتظار'], ['cleared', 'Cleared', 'تم التصريح'], ['reported', 'Reported', 'تم الإبلاغ'], ['rejected', 'Rejected', 'مرفوضة']]);
 const TYPE_CHOICES = pick({ en: 'All types', ar: 'جميع الأنواع' }, [['standard', 'Standard (B2B)', 'قياسية (B2B)'], ['simplified', 'Simplified (B2C)', 'مبسطة (B2C)']]);
 const DOC_CHOICES = pick({ en: 'All documents', ar: 'كل المستندات' }, [['invoice', 'Invoices', 'الفواتير'], ['credit_note', 'Credit notes', 'الإشعارات الدائنة'], ['debit_note', 'Debit notes', 'الإشعارات المدينة']]);
 
@@ -37,7 +37,7 @@ export default function Invoices() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const [filters, setFilters] = useState({ ...EMPTY, q: params.get('q') || '' });
+  const [filters, setFilters] = useState({ ...EMPTY, q: params.get('q') || '', status: ['draft', 'issued', 'pending', 'cleared', 'reported', 'rejected'].includes(params.get('status')) ? params.get('status') : '' });
   const [page, setPage] = useState(1);
   const q = useDebounced(filters.q, 300);
   const minAmount = useDebounced(filters.minAmount, 400);
@@ -250,7 +250,7 @@ export default function Invoices() {
                       <td className="muted">{inv.status === 'draft' ? '—' : riyadhDate(inv.date)}</td>
                       {user.role !== 'cashier' && <td className="muted" dir="ltr">{inv.createdByEmail || '—'}</td>}
                       <td className="num strong">{inv.docType === 'credit_note' ? '−' : ''}{sar(inv.grandTotal)}</td>
-                      <td><StatusBadge status={STATUS_KEY[inv.status]} /></td>
+                      <td><StatusBadge status={shownStatus(inv)} /></td>
                       <td>
                         <div className="item-actions">
                           <Link to={`/invoices/${inv.id}`} title={t('View invoice', 'عرض الفاتورة')} aria-label={`View ${inv.number || 'draft'}`}>

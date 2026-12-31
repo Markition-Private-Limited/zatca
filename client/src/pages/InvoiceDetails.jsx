@@ -1,12 +1,13 @@
 // One real document: the invoice, credit note or debit note as the server holds it.
-import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useText } from '../context/LanguageContext.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useVat } from '../context/VatContext.jsx';
 import { api, files } from '../api/client.js';
 import { useLoad } from '../data/useLoad.js';
-import { plain, previewTotals, riyadhDate, sar, STATUS_KEY, typeLabel } from '../data/invoiceFormat.js';
+import { plain, previewTotals, riyadhDate, sar, shownStatus, typeLabel } from '../data/invoiceFormat.js';
+import ZatcaPanel from '../components/ZatcaPanel.jsx';
 import { isViewer } from '../access.js';
 import InfoList from '../components/InfoList.jsx';
 import Dropdown from '../components/Dropdown.jsx';
@@ -53,6 +54,8 @@ function Document({ inv, reload }) {
   const { vat } = useVat();
   const navigate = useNavigate();
   const toast = useToast();
+  const [params, setParams] = useSearchParams();
+  const [prefill, setPrefill] = useState(null); // a rejected note's details, to start its corrected note
   const [modal, setModal] = useState(null); // 'email' | 'share' | 'credit_note' | 'debit_note' | 'delete'
   const [shareUrl, setShareUrl] = useState(inv.shareUrl || '');
   const [busy, setBusy] = useState(false);
@@ -103,6 +106,21 @@ function Document({ inv, reload }) {
   };
 
   const print = () => window.open(files.invoicePdf(inv.id), '_blank', 'noopener');
+  // Phase 2: the server says whether this document may go out (a standard invoice only once ZATCA cleared it; never a rejected one)
+  const canGoOut = inv.share?.allowed !== false;
+  const isOwner = user.role === 'owner';
+  const rejected = inv.zatca?.status === 'rejected';
+  const canCorrect = rejected && !readOnly && !trialEnded && user.company.isProfileComplete && (inv.docType === 'invoice' || ['owner', 'accountant'].includes(user.role));
+  const correct = () => (inv.docType === 'invoice' ? navigate(`/invoices/new?correct=${inv.id}`) : navigate(`/invoices/${inv.originalInvoiceId}?correctNote=${inv.id}`));
+
+  // arriving from a rejected note: open the note form filled in from it
+  const correctNoteId = params.get('correctNote');
+  useEffect(() => {
+    if (!correctNoteId || draft || isNote) return;
+    let live = true;
+    api.getCorrection(correctNoteId).then((c) => { if (live && c.docType !== 'invoice') { setPrefill(c); setModal(c.docType); } }).catch((err) => live && setProblem(err.message));
+    return () => { live = false; };
+  }, [correctNoteId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="content wide-content">
@@ -114,10 +132,7 @@ function Document({ inv, reload }) {
           <div>
             <h1 className="page-title">{draft ? <Bi en="Draft" ar="مسودة" /> : inv.number}</h1>
             <p className="doc-type">
-              <Bi {...label} /> <StatusBadge status={STATUS_KEY[inv.status]} />
-              {inv.zatca?.status === 'pending_submission' && (
-                <span className="badge" style={{ marginInlineStart: 6 }}><Bi en="Signed · waiting to be sent to ZATCA" ar="موقّعة · بانتظار الإرسال إلى الهيئة" /></span>
-              )}
+              <Bi {...label} /> <StatusBadge status={shownStatus({ status: inv.status, zatcaStatus: inv.zatca?.status })} />
             </p>
           </div>
         </div>
@@ -138,16 +153,22 @@ function Document({ inv, reload }) {
           )}
           {!draft && (
             <>
-              <a className="button-link" href={files.invoicePdf(inv.id, true)} download>
-                <IconDownload /> <Bi en="Download PDF" ar="تنزيل PDF" />
-              </a>
-              <button type="button" onClick={print}>
+              {canGoOut ? (
+                <a className="button-link" href={files.invoicePdf(inv.id, true)} download>
+                  <IconDownload /> <Bi en="Download PDF" ar="تنزيل PDF" />
+                </a>
+              ) : (
+                <button type="button" disabled title={t('Not available yet', 'غير متاح بعد')}>
+                  <IconDownload /> <Bi en="Download PDF" ar="تنزيل PDF" />
+                </button>
+              )}
+              <button type="button" disabled={!canGoOut} onClick={print}>
                 <IconPrinter /> <Bi en="Print" ar="طباعة" />
               </button>
-              <button type="button" disabled={readOnly} onClick={() => setModal('email')}>
+              <button type="button" disabled={readOnly || !canGoOut} onClick={() => setModal('email')}>
                 <Bi en="Email" ar="بريد إلكتروني" />
               </button>
-              <button type="button" disabled={readOnly} onClick={share}>
+              <button type="button" disabled={readOnly || !canGoOut} onClick={share}>
                 <Bi en="Share link" ar="رابط المشاركة" />
               </button>
               {!isNote && (
@@ -171,6 +192,7 @@ function Document({ inv, reload }) {
           <BiLines en="Your trial has ended, so this draft can't be issued." ar="انتهت الفترة التجريبية، لذلك لا يمكن إصدار هذه المسودة." />
         </div>
       )}
+      {!draft && <ZatcaPanel inv={inv} isOwner={isOwner} canCorrect={canCorrect} onCorrect={correct} />}
       {!draft && (
         <p className="locked-note">
           <BiLines
@@ -365,7 +387,8 @@ function Document({ inv, reload }) {
           inv={inv}
           docType={modal}
           rate={rate}
-          onClose={() => setModal(null)}
+          prefill={prefill}
+          onClose={() => { setModal(null); setPrefill(null); if (correctNoteId) setParams({}, { replace: true }); }}
           onDone={(note) => {
             setModal(null);
             toast({ en: `${note.number} issued`, ar: `تم إصدار ${note.number}` });
@@ -462,10 +485,10 @@ function ShareModal({ inv, url, onClose }) {
 
 // ---------------------------------------------------------------- credit and debit notes
 
-function NoteModal({ inv, docType, rate, onClose, onDone }) {
+function NoteModal({ inv, docType, rate, prefill, onClose, onDone }) {
   const credit = docType === 'credit_note';
   const [lines, setLines] = useState(() =>
-    inv.lines.map((l) => ({
+    (prefill?.lines || inv.lines).map((l) => ({
       key: crypto.randomUUID(),
       itemId: l.itemId || '',
       nameEn: l.nameEn,
@@ -478,8 +501,8 @@ function NoteModal({ inv, docType, rate, onClose, onDone }) {
       exemptionReasonCode: l.exemptionReasonCode || '',
     }))
   );
-  const [reasonCode, setReasonCode] = useState('');
-  const [reasonDetails, setReasonDetails] = useState('');
+  const [reasonCode, setReasonCode] = useState(prefill?.reasonCode || '');
+  const [reasonDetails, setReasonDetails] = useState(prefill?.reasonDetails || '');
   const [internalNote, setInternalNote] = useState('');
   const [errors, setErrors] = useState({});
   const [failure, setFailure] = useState('');
@@ -497,6 +520,7 @@ function NoteModal({ inv, docType, rate, onClose, onDone }) {
         reasonCode,
         reasonDetails,
         internalNote,
+        ...(prefill ? { correctionOf: prefill.from.id } : {}),
         lines: lines.map(({ key, itemId, ...l }) => ({ ...l, itemId: itemId || undefined })),
       });
       onDone(invoice);

@@ -27,7 +27,7 @@ export function zatcaController(deps = {}) {
 
     otp: async (req, res) => {
       const c = await company(req);
-      await submitOtp(c, req.body?.otp, ctx(req));
+      await submitOtp(c, req.body?.otp, { ...ctx(req), industry: req.body?.industry });
       res.json(await publicStatus(c, deps));
     },
 

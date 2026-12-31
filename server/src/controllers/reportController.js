@@ -1,4 +1,5 @@
 import ExcelJS from 'exceljs';
+import { zatcaStats } from '../zatca/stats.js';
 import { Invoice } from '../models/Invoice.js';
 import { Company } from '../models/Company.js';
 import { HttpError } from '../utils/http.js';
@@ -22,7 +23,7 @@ function rangeOf(req) {
   return { from, to, start: riyadhDayStart(from), end: riyadhNextDayStart(to) };
 }
 
-const issuedMatch = (req, range) => ({ ...scopeFor(req), status: 'issued', issuedAt: { $gte: range.start, $lt: range.end } });
+const issuedMatch = (req, range) => ({ ...scopeFor(req), status: 'issued', 'zatca.status': { $ne: 'rejected' }, issuedAt: { $gte: range.start, $lt: range.end } });
 
 // ---------- dashboard (every role; a cashier sees only their own invoices)
 
@@ -44,7 +45,7 @@ export async function dashboard(req, res) {
   const end = riyadhMonthStart(year, monthIndex + 1);
 
   const rows = await Invoice.aggregate([
-    { $match: { ...scopeFor(req), status: 'issued', issuedAt: { $gte: start, $lt: end } } },
+    { $match: { ...scopeFor(req), status: 'issued', 'zatca.status': { $ne: 'rejected' }, issuedAt: { $gte: start, $lt: end } } },
     {
       $group: {
         _id: { $dateToString: { format: '%Y-%m', date: '$issuedAt', timezone: 'Asia/Riyadh' } },
@@ -74,7 +75,7 @@ export async function dashboard(req, res) {
   const co = await Company.findById(req.user.companyId).select('zatcaPhase zatcaConnectedAt');
 
   return res.json({
-    zatca: { phase: co?.zatcaPhase || 1, connectedAt: co?.zatcaConnectedAt || null },
+    zatca: { phase: co?.zatcaPhase || 1, connectedAt: co?.zatcaConnectedAt || null, stats: co?.zatcaPhase === 2 ? await zatcaStats(req.user.companyId) : null },
     month: months[5].key,
     current,
     previous,

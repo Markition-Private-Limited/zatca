@@ -9,14 +9,25 @@ export const toSar = (halalas) => halalas / 100;
 // Works out one line and the totals of a whole document. This is the ONLY place the figures are
 // calculated; whatever the screen shows, these are the numbers that get saved.
 //
+// Rounding follows ZATCA's XML Implementation Standard (v1.2, ch. 9-10): "Rounding shall be done on the final
+// calculation results not on any intermediate results" and the VAT category tax amount (BT-117) is
+// round(category taxable amount x rate), "not a summation of rounded Invoice line VAT amounts".
+//   - line net (BT-131)   = round(quantity x price - discount)
+//   - line VAT (KSA-11)   = round((quantity x price - discount) x rate), from the unrounded line amount
+//   - category VAT (BT-117) = round(sum of line nets in the category x rate)
+//   - total VAT (BT-110)  = sum of the category VATs
+//
 // line:  { quantity, unitPrice (SAR, excl. VAT), discount (SAR), vatCategory }
 // rate:  the standard VAT rate in percent, from the central platform setting
 export function computeLine(line, standardRatePercent) {
-  const gross = half(Number(line.quantity) * Number(line.unitPrice) * 100);
+  // unrounded line amounts in halalas (the 6-decimal trim only removes floating point noise, e.g. 49.949999999999996)
+  const rawGross = Number((Number(line.quantity) * Number(line.unitPrice) * 100).toFixed(6));
   const discount = toHalalas(line.discount || 0);
-  const net = gross - discount;
+  const rawNet = rawGross - discount;
+  const gross = half(rawGross);
+  const net = half(rawNet);
   const ratePercent = line.vatCategory === VAT_CATEGORIES.STANDARD ? Number(standardRatePercent) : 0;
-  const vat = half((net * ratePercent) / 100);
+  const vat = half(Number(((rawNet * ratePercent) / 100).toFixed(6)));
   return { gross, discount, net, vat, total: net + vat, ratePercent };
 }
 
@@ -28,17 +39,20 @@ export function computeDocument(lines, standardRatePercent) {
   let gross = 0;
   let discount = 0;
   let taxable = 0;
-  let vat = 0;
   const computed = lines.map((line) => {
     const r = computeLine(line, standardRatePercent);
     gross += r.gross;
     discount += r.discount;
     taxable += r.net;
-    vat += r.vat;
     byCategory[line.vatCategory].taxable += r.net;
-    byCategory[line.vatCategory].vat += r.vat;
     return r;
   });
+  // VAT per category on the category's taxable amount, not the sum of the rounded line VATs
+  let vat = 0;
+  for (const c of ALL_VAT_CATEGORIES) {
+    byCategory[c].vat = half(Number(((byCategory[c].taxable * byCategory[c].ratePercent) / 100).toFixed(6)));
+    vat += byCategory[c].vat;
+  }
 
   const lineFigures = computed.map((r) => ({
     grossAmount: toSar(r.gross),
