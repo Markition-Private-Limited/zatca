@@ -5,7 +5,6 @@
   "buildCommand": "npm run build --prefix client",
   "outputDirectory": "client/dist",
   "regions": ["bom1"],
-  "build": { "env": { "VITE_STAGING": "true" } },
   "functions": {
     "api/index.js": {
       "maxDuration": 150,
