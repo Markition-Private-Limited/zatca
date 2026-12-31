@@ -93,6 +93,49 @@ export function createZatcaClient({ baseUrl = process.env.ZATCA_SANDBOX_URL || S
       return { passed, messages: passed ? warnings : messages.length ? messages : [`ZATCA answered ${r.status}.`] };
     },
 
+    // Clearance (standard invoices, credit and debit notes) and Reporting (simplified ones), as clearance.pdf and
+    // reporting.pdf show them:
+    //   POST {base}/invoices/clearance/single   headers: Authorization (Basic), Accept-Version: V2, Accept-Language, Clearance-Status: 1
+    //   POST {base}/invoices/reporting/single   same headers
+    //   body {invoiceHash, uuid, invoice (Base64 XML)}
+    //   200 cleared / reported, 202 the same with warnings, 208 clearance: hash already submitted, 409 reporting: already reported,
+    //   303 clearance is switched off (use reporting), 400 rejected, 401 bad credentials, 406 wrong version, 5xx server error.
+    // Returns { outcome, httpStatus, messages, warnings, errors, clearedXml? }:
+    //   outcome: accepted | duplicate | use_reporting | rejected | retry | credentials
+    //   "retry" = nothing was decided (network error, timeout, 429, 5xx): send the very same document again.
+    async submitDocument({ kind, certificate, secret, invoiceHash, uuid, xmlBase64, clearanceStatus = '1', language = 'en' }) {
+      const path = kind === 'clearance' ? '/invoices/clearance/single' : '/invoices/reporting/single';
+      const startedAt = new Date();
+      let r;
+      try {
+        r = await post(path, {
+          headers: { Authorization: basic(certificate, secret), 'Accept-Language': language, 'Clearance-Status': clearanceStatus },
+          body: { invoiceHash, uuid, invoice: xmlBase64 },
+        });
+      } catch (err) {
+        return { outcome: 'retry', httpStatus: 0, startedAt, endedAt: new Date(), messages: [], warnings: [], errors: [], note: err.code === 'unavailable' ? 'ZATCA could not be reached.' : 'ZATCA did not answer in time.' };
+      }
+      const endedAt = new Date();
+      const v = r.json?.validationResults || {};
+      const pick = (list) => (list || []).map((m) => ({ code: m.code || '', category: m.category || '', message: m.message || '', type: m.type || '' }));
+      const warnings = pick(v.warningMessages);
+      const errors = pick(v.errorMessages);
+      if (!errors.length && r.json?.errors) errors.push(...pick(r.json.errors));
+      if (!errors.length && r.json?.message && r.status >= 400) errors.push({ code: r.json.code || '', category: r.json.category || '', message: r.json.message, type: 'ERROR' });
+      const base = { httpStatus: r.status, startedAt, endedAt, warnings, errors, validationStatus: v.status || '' };
+      if (r.status === 429 || r.status === 408 || r.status >= 500) return { ...base, outcome: 'retry', note: `ZATCA answered ${r.status}.` };
+      if (r.status === 200 || r.status === 202) {
+        const cleared = kind === 'clearance' ? r.json?.clearedInvoice : null;
+        if (kind === 'clearance' && !cleared) return { ...base, outcome: 'retry', note: 'ZATCA said cleared but sent no cleared document.' };
+        return { ...base, outcome: 'accepted', clearedXml: cleared ? fromB64(cleared) : '' };
+      }
+      if (r.status === 208 || (r.status === 409 && kind === 'reporting')) return { ...base, outcome: 'duplicate', clearedXml: kind === 'clearance' && r.json?.clearedInvoice ? fromB64(r.json.clearedInvoice) : '' };
+      if (r.status === 303 && kind === 'clearance') return { ...base, outcome: 'use_reporting', note: r.json?.message || '' };
+      if (r.status === 401 || r.status === 403) return { ...base, outcome: 'credentials' };
+      if (r.status === 406) return { ...base, outcome: 'retry', note: 'ZATCA does not accept this version header.' };
+      return { ...base, outcome: 'rejected' };
+    },
+
     async requestProductionCsid({ certificate, secret, requestId }) {
       const r = await post('/production/csids', {
         headers: { Authorization: basic(certificate, secret) },

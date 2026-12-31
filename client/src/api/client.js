@@ -64,7 +64,7 @@ export const api = {
 
   zatcaStatus: () => request('/zatca/phase2'),
   zatcaStart: () => request('/zatca/phase2/start', { method: 'POST' }),
-  zatcaOtp: (otp) => request('/zatca/phase2/otp', { method: 'POST', body: { otp } }),
+  zatcaOtp: (otp, industry) => request('/zatca/phase2/otp', { method: 'POST', body: { otp, industry } }),
   zatcaTests: () => request('/zatca/phase2/tests', { method: 'POST' }),
   zatcaFinish: () => request('/zatca/phase2/finish', { method: 'POST' }),
   zatcaRestart: () => request('/zatca/phase2/restart', { method: 'POST' }),
@@ -104,6 +104,8 @@ export const api = {
   createNote: (id, body) => request(`/invoices/${id}/notes`, { method: 'POST', body }),
   shareInvoice: (id) => request(`/invoices/${id}/share`, { method: 'POST', body: {} }),
   emailInvoice: (id, body) => request(`/invoices/${id}/email`, { method: 'POST', body }),
+  getCorrection: (id) => request(`/invoices/${id}/correction`),
+  getZatcaActivity: (id) => request(`/invoices/${id}/zatca-activity`),
   customerInvoices: (id) => request(`/customers/${id}/invoices`),
 
   dashboard: (month) => request(`/reports/dashboard${qs({ month })}`),

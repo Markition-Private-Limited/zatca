@@ -54,6 +54,7 @@ export async function sealPhase2(companyId, material, doc) {
   const signed = signInvoice(doc, { ...material, icv, previousHash });
   return {
     qr: signed.qr,
-    zatca: { icv, hash: signed.hash, previousHash, xml: signed.xml, status: 'pending_submission', signedAt: new Date() },
+    // waiting for ZATCA: standard documents for Clearance, simplified ones for Reporting (see zatca/submission.js)
+    zatca: { icv, hash: signed.hash, previousHash, xml: signed.xml, status: 'pending', channel: doc.invoiceType === 'standard' ? 'clearance' : 'reporting', signedAt: new Date(), attempts: 0 },
   };
 }

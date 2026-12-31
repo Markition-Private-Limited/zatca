@@ -6,7 +6,7 @@ import { useText } from '../context/LanguageContext.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../api/client.js';
 import { useLoad } from '../data/useLoad.js';
-import { plain, riyadhDate, riyadhToday, sar, STATUS_KEY, typeLabel } from '../data/invoiceFormat.js';
+import { plain, riyadhDate, riyadhToday, sar, shownStatus, typeLabel } from '../data/invoiceFormat.js';
 import { Bi, BiLines, Name, PageTitle } from '../components/Bilingual.jsx';
 import Dropdown from '../components/Dropdown.jsx';
 import SalesVatChart from '../components/SalesVatChart.jsx';
@@ -149,10 +149,19 @@ export default function Dashboard() {
               <p className="zatca-sub">{d.zatca?.phase === 2 ? <Bi en="Connected to ZATCA (sandbox)" ar="متصل بهيئة الزكاة (البيئة التجريبية)" /> : <Bi en="Generation phase active" ar="مرحلة الإصدار سارية" />}</p>
               <div className="zatca-callout">
                 {d.zatca?.phase === 2 ? (
-                  <BiLines
-                    en="Invoices are signed and kept, waiting to be sent to ZATCA. Sending comes in the next module."
-                    ar="تُوقَّع الفواتير وتُحفظ بانتظار إرسالها إلى الهيئة. الإرسال في المرحلة القادمة."
-                  />
+                  <>
+                    <BiLines
+                      en={d.zatca.stats?.lastSubmittedAt ? `Last successful submission: ${new Date(d.zatca.stats.lastSubmittedAt).toLocaleString('en-GB', { timeZone: 'Asia/Riyadh', hour12: false })}` : 'Nothing has been sent to ZATCA yet.'}
+                      ar={d.zatca.stats?.lastSubmittedAt ? `آخر إرسال ناجح: ${new Date(d.zatca.stats.lastSubmittedAt).toLocaleString('en-GB', { timeZone: 'Asia/Riyadh', hour12: false })}` : 'لم يُرسل شيء إلى الهيئة بعد.'}
+                    />
+                    <span className="zatca-card-grid">
+                      <Link className={`zatca-stat ${d.zatca.stats?.pending ? 'is-wait' : ''}`} to="/invoices?status=pending"><strong>{d.zatca.stats?.pending ?? 0}</strong><Bi en="Pending" ar="قيد الانتظار" /></Link>
+                      <Link className={`zatca-stat ${d.zatca.stats?.rejected ? 'is-bad' : ''}`} to="/invoices?status=rejected"><strong>{d.zatca.stats?.rejected ?? 0}</strong><Bi en="Rejected" ar="مرفوضة" /></Link>
+                    </span>
+                    {d.zatca.stats?.overdue > 0 && (
+                      <b><BiLines en={`${d.zatca.stats.overdue} not reported after ${d.zatca.stats.overdueAfterHours} hours. Support has been told.`} ar={`${d.zatca.stats.overdue} لم يُبلَّغ عنها بعد ${d.zatca.stats.overdueAfterHours} ساعة. تم إبلاغ الدعم.`} /></b>
+                    )}
+                  </>
                 ) : (
                   <BiLines
                     en="Phase 1 invoices carry a ZATCA QR code. Connection to ZATCA for clearance and reporting is Phase 2."
@@ -200,7 +209,7 @@ export default function Dashboard() {
                         </td>
                         <td className="muted">{riyadhDate(inv.date)}</td>
                         <td className="num strong">{inv.docType === 'credit_note' ? '−' : ''}{sar(inv.grandTotal)}</td>
-                        <td><StatusBadge status={STATUS_KEY[inv.status]} /></td>
+                        <td><StatusBadge status={shownStatus(inv)} /></td>
                       </tr>
                     ))}
                   </tbody>

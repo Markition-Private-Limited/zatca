@@ -11,6 +11,7 @@ import { FIRST_PREVIOUS_HASH, invoiceHash } from './xml.js';
 import { signInvoice } from './sign.js';
 import { decryptSecret } from './secretBox.js';
 import { chooseSigningCertificate } from './issue.js';
+import { zatcaStats } from './stats.js';
 
 // The guided setup, step by step. Every step is saved, so closing the page loses nothing; the company stays in Phase 1
 // and keeps invoicing until the last step finishes (only completeProduction() sets Phase 2).
@@ -75,6 +76,8 @@ export async function publicStatus(company, deps = {}) {
     step: !ob ? 1 : { awaiting_otp: 1, compliance_certificate_received: 3, tests_passed: 4, connected: 5, failed: 1 }[ob.status],
     tests: (ob?.tests || []).map((t) => ({ key: t.key, docType: t.docType, invoiceType: t.invoiceType, status: t.status, message: t.message })),
     lastError: ob?.lastError ? { step: ob.lastError.step, code: ob.lastError.code, message: ob.lastError.message } : null,
+    industry: company.industry || '',
+    stats: (company.zatcaPhase || 1) === 2 ? await zatcaStats(company._id) : null,
   };
 }
 
@@ -101,14 +104,31 @@ export async function begin(company) {
 
 // ---- step 2
 
-export async function submitOtp(company, otp, { client = defaultZatcaClient, buildCsr: makeCsr = buildCsr, log = () => {} } = {}) {
+// The industry goes into the certificate request ("businessCategory"). English letters, numbers and a few signs, 2 to 100 characters.
+export function industryProblem(value) {
+  const v = typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '';
+  if (!v) return 'Enter your industry, for example Retail or Restaurants.';
+  if (v.length < 2 || v.length > 100) return 'The industry must be 2 to 100 characters.';
+  if (!/^[A-Za-z0-9 ,.&/()-]+$/.test(v)) return 'Write the industry in English letters and numbers only.';
+  return '';
+}
+
+export async function submitOtp(company, otp, { client = defaultZatcaClient, buildCsr: makeCsr = buildCsr, log = () => {}, industry } = {}) {
   const code = typeof otp === 'string' ? otp.trim() : '';
-  if (!code) throw new HttpError(400, { error: 'Please correct the highlighted fields.', fields: { otp: 'Enter the code from ZATCA’s portal.' } });
-  if (!/^[0-9A-Za-z-]{4,32}$/.test(code)) throw new HttpError(400, { error: 'Please correct the highlighted fields.', fields: { otp: 'A code has only letters and numbers.' } });
+  const fields = {};
+  if (!code) fields.otp = 'Enter the code from ZATCA’s portal.';
+  else if (!/^[0-9A-Za-z-]{4,32}$/.test(code)) fields.otp = 'A code has only letters and numbers.';
+  // the industry is required before the certificate request; it can already be saved on the company from an earlier try
+  const industryValue = (typeof industry === 'string' ? industry : company.industry || '').trim().replace(/\s+/g, ' ');
+  const bad = industryProblem(industryValue);
+  if (bad) fields.industry = bad;
+  if (Object.keys(fields).length) throw new HttpError(400, { error: 'Please correct the highlighted fields.', fields });
 
   const ob = await begin(company);
   if (ob.status !== 'awaiting_otp') throw new HttpError(409, { code: 'WRONG_STEP', error: 'This step is already done. Continue with the next one.' });
   await log('zatca.otp_submitted', 'The one-time code was entered (not stored).');
+  await Company.updateOne({ _id: company._id }, { $set: { industry: industryValue } });
+  company.industry = industryValue;
 
   const { privateKeyPem, publicKeyPem } = generateSigningKeyPair();
   let issued;

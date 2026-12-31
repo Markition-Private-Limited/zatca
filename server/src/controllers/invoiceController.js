@@ -4,6 +4,10 @@ import { Invoice, INVOICE_TYPES } from '../models/Invoice.js';
 import { Company } from '../models/Company.js';
 import { User } from '../models/User.js';
 import { loadSigningMaterial, sealPhase2 } from '../zatca/issue.js';
+import { kick } from '../zatca/submission.js';
+import { shareState, SHARE_REFUSAL, zatcaStatusOf } from '../zatca/status.js';
+import { headline } from '../zatca/messages.js';
+import { ZatcaExchange } from '../models/ZatcaExchange.js';
 import { PERMISSIONS, ROLES } from '../constants/roles.js';
 import { MAX_REASON_DETAILS, NOTE_REASON_BY_CODE, reasonText } from '../constants/noteReasons.js';
 import { audit } from '../models/AuditLog.js';
@@ -94,6 +98,29 @@ async function issuerEmails(companyId, docs) {
   return Object.fromEntries(users.map((u) => [String(u._id), u.email]));
 }
 
+// what the screens may know about ZATCA and one document: never the signed XML's secrets (there are none), and the cleared XML only on demand
+function zatcaView(o, req) {
+  const z = o.zatca;
+  const status = zatcaStatusOf(z);
+  const owner = PERMISSIONS[req.user?.role]?.settings === 'manage';
+  return {
+    icv: z.icv,
+    status,
+    channel: z.channel || (o.invoiceType === 'standard' ? 'clearance' : 'reporting'),
+    signedAt: z.signedAt,
+    submittedAt: z.submittedAt,
+    attempts: z.attempts || 0,
+    nextAttemptAt: status === 'pending' ? z.nextAttemptAt : undefined,
+    warnings: z.warnings || [],
+    errors: z.errors || [],
+    headline: headline(z.errors || []),
+    duplicateAccepted: Boolean(z.duplicateAccepted),
+    clearedCopyMissing: Boolean(z.clearedCopyMissing),
+    overdue: status === 'pending' && Boolean(z.overdueAlertedAt),
+    activityVisible: owner,
+  };
+}
+
 async function detailOf(req, doc) {
   const o = doc.toObject();
   const out = {
@@ -108,8 +135,15 @@ async function detailOf(req, doc) {
     createdByEmail: (await issuerEmails(o.companyId, [o]))[String(o.createdBy)] || '',
     // the internal note is for workspace people who can see notes (not cashiers)
     internalNote: PERMISSIONS[req.user?.role]?.notes && PERMISSIONS[req.user.role].notes !== 'none' ? o.internalNote : undefined,
-    zatca: o.zatca ? { icv: o.zatca.icv, status: o.zatca.status, signedAt: o.zatca.signedAt } : undefined,
+    zatca: o.zatca ? zatcaView(o, req) : undefined,
+    share: shareState(o),
   };
+  if (o.correctionOf) out.correctionOfNumber = (await Invoice.findById(o.correctionOf).select('number').lean())?.number || '';
+  if (o.zatca && zatcaStatusOf(o.zatca) === 'rejected') {
+    const fix = await Invoice.findOne({ companyId: o.companyId, correctionOf: o._id }).select('number').lean();
+    out.correctedByNumber = fix?.number || '';
+    out.correctedById = fix?._id || null;
+  }
   if (o.status === 'issued' && o.docType === 'invoice') {
     const grandH = Math.round(o.totals.grandTotal * 100);
     out.remainingToCredit = (grandH - (o.creditedHalalas || 0)) / 100;
@@ -168,7 +202,7 @@ export async function exportInvoices(req, res) {
         number: s.number || '(draft)',
         doc: DOC[s.docType],
         type: s.invoiceType === 'standard' ? 'Standard' : 'Simplified',
-        status: s.status === 'issued' ? 'Issued' : 'Draft',
+        status: s.zatcaStatus ? s.zatcaStatus[0].toUpperCase() + s.zatcaStatus.slice(1) : s.status === 'issued' ? 'Issued' : 'Draft',
         date: new Date(s.date).toISOString().slice(0, 19).replace('T', ' '),
         customer: s.customerNameEn || s.customerNameAr,
         vat: s.customerVatNumber,
@@ -208,6 +242,7 @@ async function readDraftBody(req, body, { existing } = {}) {
 export async function createInvoice(req, res) {
   const body = req.body && typeof req.body === 'object' ? req.body : {};
   const parsed = await readDraftBody(req, body);
+  const correctionOf = await resolveCorrection(req, body.correctionOf, { docType: 'invoice' }, parsed.errors);
   if (Object.keys(parsed.errors).length) return validationFailed(res, parsed.errors);
 
   const { standardRate } = await getVatSettings();
@@ -225,8 +260,9 @@ export async function createInvoice(req, res) {
     totals,
     reference: parsed.reference,
     notes: parsed.notes,
+    ...(correctionOf ? { correctionOf } : {}),
   });
-  await audit(req, 'invoice.draft_created', draft);
+  await audit(req, 'invoice.draft_created', draft, correctionOf ? 'A corrected copy of a rejected document.' : '');
 
   if (body.issue === true) {
     const issued = await issueDraft(req, draft);
@@ -290,6 +326,53 @@ export async function deleteInvoice(req, res) {
   }
   await audit(req, 'invoice.draft_deleted', doc);
   return res.json({ ok: true });
+}
+
+// ---------- rejected documents: a corrected NEW document, never a change to the rejected one
+
+// `id` must be a document of this company that ZATCA rejected, of the same kind, and not already corrected
+async function resolveCorrection(req, id, { docType, originalInvoiceId }, errors) {
+  if (id === undefined || id === null || id === '') return null;
+  const rejected = isObjectId(String(id)) ? await Invoice.findOne({ _id: id, companyId: req.user.companyId }) : null;
+  const bad = (msg) => { errors.correctionOf = msg; return null; };
+  if (!rejected || zatcaStatusOf(rejected.zatca) !== 'rejected') return bad('Only a document that ZATCA rejected can be corrected this way.');
+  if (rejected.docType !== docType) return bad('A correction must be the same kind of document as the rejected one.');
+  if (originalInvoiceId && !rejected.originalInvoiceId?.equals(originalInvoiceId)) return bad('A corrected note must belong to the same invoice as the rejected one.');
+  const already = await Invoice.findOne({ companyId: rejected.companyId, correctionOf: rejected._id }).select('number zatca.status status').lean();
+  if (already && zatcaStatusOf(already.zatca) !== 'rejected') return bad(`Already corrected${already.number ? ` by ${already.number}` : ''}.`);
+  return rejected._id;
+}
+
+// what the new document should start with: the rejected one's customer, lines and (for notes) reason
+export async function getCorrection(req, res) {
+  const doc = await findOwn(req, req.params.id);
+  if (doc.status !== 'issued' || zatcaStatusOf(doc.zatca) !== 'rejected') throw new HttpError(409, 'Only a document that ZATCA rejected can be corrected this way.');
+  const o = doc.toObject();
+  return res.json({
+    from: { id: o._id, number: o.number },
+    docType: o.docType,
+    invoiceType: o.invoiceType,
+    customerId: o.customerId || null,
+    buyer: o.buyer,
+    lines: o.lines.map((l) => ({ itemId: l.itemId || null, nameEn: l.nameEn, nameAr: l.nameAr, unit: l.unit, quantity: l.quantity, unitPrice: l.unitPrice, discount: l.discount, vatCategory: l.vatCategory, exemptionReasonCode: l.exemptionReasonCode, exemptionReasonEn: l.exemptionReasonEn, exemptionReasonAr: l.exemptionReasonAr })),
+    reference: o.reference || '',
+    notes: o.notes || '',
+    originalInvoiceId: o.originalInvoiceId || null,
+    originalNumber: o.originalNumber || '',
+    reasonCode: o.reasonCode || '',
+    reasonDetails: o.reasonDetails || '',
+  });
+}
+
+// every exchange with ZATCA about one document, for the owner
+export async function zatcaActivity(req, res) {
+  const doc = await findOwn(req, req.params.id);
+  const rows = await ZatcaExchange.find({ companyId: doc.companyId, invoiceId: doc._id }).sort({ requestAt: 1, _id: 1 }).lean();
+  return res.json({
+    number: doc.number,
+    status: zatcaStatusOf(doc.zatca),
+    exchanges: rows.map((r) => ({ id: r._id, attempt: r.attempt, channel: r.channel, requestAt: r.requestAt, responseAt: r.responseAt, httpStatus: r.httpStatus, result: r.result, note: r.note, messages: r.messages })),
+  });
 }
 
 // ---------- issuing
@@ -357,6 +440,7 @@ async function issueDraft(req, draft) {
     return doc;
   });
   await audit(req, 'invoice.issued', issued);
+  if (issued.zatca) kick(issued.companyId);
   return issued;
 }
 
@@ -388,6 +472,7 @@ export async function createNote(req, res) {
   if (internalText.length > 1000) errors.internalNote = 'At most 1000 characters.';
 
   const { lines: rawLines, itemIds } = await resolveLines({ companyId: req.user.companyId, body, existing: original, errors });
+  const correctionOf = await resolveCorrection(req, body.correctionOf, { docType, originalInvoiceId: original._id }, errors);
   if (Object.keys(errors).length) return validationFailed(res, errors);
 
   const company = await loadCompany(req);
@@ -458,6 +543,7 @@ export async function createNote(req, res) {
         notes: str(body.notes).slice(0, MAX_NOTES),
         originalInvoiceId: original._id,
         originalNumber: original.number,
+        ...(correctionOf ? { correctionOf } : {}),
         reason,
         reasonCode,
         reasonDetails,
@@ -470,20 +556,28 @@ export async function createNote(req, res) {
     throw err;
   }
   await audit(req, `${docType}.issued`, issued, `Against ${original.number}.`);
+  if (issued.zatca) kick(issued.companyId);
   return res.status(201).json({ invoice: await detailOf(req, issued) });
 }
 
 // ---------- the document itself: PDF, QR, sharing
 
+// issued, and (for Phase 2) allowed out by ZATCA's answer: see zatca/status.js
 function requireIssued(doc) {
-  if (doc.status !== 'issued') throw new HttpError(409, 'Only an issued document has a PDF, a QR code and a share link.');
+  const s = shareState(doc);
+  if (!s.allowed) throw new HttpError(409, { code: s.reason, error: SHARE_REFUSAL[s.reason] });
 }
 
 async function pdfOf(req, doc) {
   const company = await Company.findById(doc.companyId).select('+logo');
   const plain = doc.toObject();
   delete plain.internalNote; // never on the PDF
-  return renderInvoicePdf(plain, { logo: company?.logo?.data ? { data: company.logo.data } : null });
+  const z = plain.zatca;
+  // Phase 2: the PDF shows the QR of ZATCA's cleared document and carries that document's XML (PDF/A-3); until it is cleared, our signed one
+  if (z?.clearedQr) plain.qr = z.clearedQr;
+  const xml = z ? z.clearedXml || z.xml : undefined;
+  delete plain.zatca;
+  return renderInvoicePdf(plain, { logo: company?.logo?.data ? { data: company.logo.data } : null, xml });
 }
 
 export async function invoicePdf(req, res) {
@@ -501,7 +595,7 @@ export async function invoiceQr(req, res) {
   requireIssued(doc);
   res.setHeader('Content-Type', 'image/png');
   res.setHeader('Cache-Control', 'private, max-age=3600');
-  return res.send(await qrPng(doc.qr, { size: 400 }));
+  return res.send(await qrPng(doc.zatca?.clearedQr || doc.qr, { size: 400 })); // a cleared document's QR comes from ZATCA's copy
 }
 
 async function ensureShareToken(doc) {
@@ -548,7 +642,7 @@ export async function publicPdf(req, res) {
   const token = String(req.params.token || '');
   if (!/^[A-Za-z0-9_-]{32,64}$/.test(token)) return res.status(404).json({ error: 'Not found.' });
   const doc = await Invoice.findOne({ shareToken: token, status: 'issued' });
-  if (!doc) return res.status(404).json({ error: 'Not found.' });
+  if (!doc || !shareState(doc).allowed) return res.status(404).json({ error: 'Not found.' });
   const pdf = await pdfOf(null, doc);
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `inline; filename="${doc.number}.pdf"`);

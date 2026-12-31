@@ -17,10 +17,13 @@ import { zatcaRoutes } from './routes/zatcaRoutes.js';
 import { publicPdf } from './controllers/invoiceController.js';
 import { wrap } from './utils/http.js';
 import { devRoutes } from './dev/devMode.js';
-import { requireCron, runDaily } from './cron.js';
+import { configureSubmission } from './zatca/submission.js';
+import { cronRoutes } from './zatca/cronRoute.js';
 
 export function createApp({ zatca = {} } = {}) {
   const app = express();
+  // tests plug in a stand-in for ZATCA's gateway (and may turn the automatic send after issuing off)
+  configureSubmission({ client: zatca.submitClient, autoKick: zatca.autoSend });
 
   // Behind Vercel (or any proxy) the real client address is in X-Forwarded-For; Vercel replaces that header itself, so a
   // caller can't fake it. This makes req.ip the real address, for the login lockout and the audit log.
@@ -35,8 +38,6 @@ export function createApp({ zatca = {} } = {}) {
 
   app.get('/api/health', (_req, res) => res.json({ ok: true }));
 
-  // background work: only Vercel Cron Jobs can call it (see cron.js)
-  app.get('/api/cron/daily', requireCron, wrap(runDaily));
 
   // development tools: they answer only in local development mode (see dev/devMode.js), and say "off" otherwise
   app.use('/api/dev', devRoutes());
@@ -49,6 +50,7 @@ export function createApp({ zatca = {} } = {}) {
   app.use('/api/vat', vatRoutes);
   app.use('/api/reports', reportRoutes);
   app.use('/api/zatca', zatcaRoutes(zatca));
+  app.use('/api/cron', cronRoutes());
   // the one route without sign-in: a share link shows its own document and nothing else
   app.get('/api/public/invoices/:token/pdf', wrap(publicPdf));
 

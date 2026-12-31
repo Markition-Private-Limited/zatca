@@ -16,6 +16,8 @@ import { Invite } from '../models/Invite.js';
 import { signAuthToken } from '../utils/tokens.js';
 import { COOKIE_OPTIONS, userPublicShape } from '../controllers/authController.js';
 import { wrap } from '../utils/http.js';
+import * as zatcaSwitches from '../zatca/devSwitches.js';
+import { runZatcaJob } from '../zatca/submission.js';
 
 const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
@@ -138,6 +140,16 @@ export function devRoutes() {
     res.cookie('token', signAuthToken(users.owner), COOKIE_OPTIONS);
     return res.json({ user: userPublicShape(users.owner, company) });
   }));
+
+  // testing tools for sending to ZATCA (never on a deployed server: devEnabled is false there)
+  router.get('/zatca', (req, res) => res.json(zatcaSwitches.switchState()));
+  router.post('/zatca/unreachable', (req, res) => { zatcaSwitches.setUnreachable(req.body?.on === true); res.json(zatcaSwitches.switchState()); });
+  router.post('/zatca/advance-clock', (req, res) => {
+    try { zatcaSwitches.advanceClock(req.body?.hours); } catch (err) { return res.status(400).json({ error: err.message }); }
+    return res.json(zatcaSwitches.switchState());
+  });
+  router.post('/zatca/reset-switches', (req, res) => { zatcaSwitches.resetSwitches(); res.json(zatcaSwitches.switchState()); });
+  router.post('/zatca/run-now', wrap(async (req, res) => res.json(await runZatcaJob())));
 
   router.post('/reset', wrap(async (req, res) => {
     const { company, users } = await resetDevWorkspace();

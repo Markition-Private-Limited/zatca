@@ -40,13 +40,13 @@ describe('Staging safeguards', { skip }, () => {
     const ok = await get('/api/cron/daily', { Authorization: `Bearer ${SECRET}` });
     assert.equal(ok.status, 200);
     assert.equal(ok.body.ok, true);
-    assert.equal(ok.body.reporting.waiting, 0);
+    assert.equal(typeof ok.body.sending, 'object');
   });
 
   it('cron: with no secret set nobody can call it', async () => {
     delete process.env.CRON_SECRET;
-    assert.equal((await get('/api/cron/daily', { Authorization: 'Bearer ' })).status, 403);
-    assert.equal((await get('/api/cron/daily', { Authorization: 'Bearer undefined' })).status, 403);
+    assert.equal((await get('/api/cron/daily', { Authorization: 'Bearer ' })).status, 401);
+    assert.equal((await get('/api/cron/daily', { Authorization: 'Bearer undefined' })).status, 401);
     process.env.CRON_SECRET = SECRET;
   });
 

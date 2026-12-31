@@ -7,8 +7,9 @@ const FONT_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '
 
 export const COLORS = { ink: '#1f2430', muted: '#6b7280', line: '#d9dce3', soft: '#f3f4f8', brand: '#5b3fd1' };
 
-export function newDoc(info = {}) {
-  const doc = new PDFDocument({ size: 'A4', margin: 36, bufferPages: true, info });
+// pdfa: true makes a PDF/A-3b file (fonts embedded, archival colour and metadata), which may carry an attached file
+export function newDoc(info = {}, { pdfa = false } = {}) {
+  const doc = new PDFDocument({ size: 'A4', margin: 36, bufferPages: true, info, ...(pdfa ? { subset: 'PDF/A-3b', pdfVersion: '1.7', tagged: true, displayTitle: true, lang: 'en' } : {}) });
   doc.registerFont('en', path.join(FONT_DIR, 'NotoSans-Regular.ttf'));
   doc.registerFont('en-b', path.join(FONT_DIR, 'NotoSans-Bold.ttf'));
   doc.registerFont('ar', path.join(FONT_DIR, 'NotoSansArabic-Regular.ttf'));

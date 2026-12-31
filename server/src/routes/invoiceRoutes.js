@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import {
-  createInvoice, createNote, deleteInvoice, emailInvoice, exportInvoices, getInvoice, invoicePdf, invoiceQr,
-  issueInvoice, listInvoices, refuseVoid, shareInvoice, updateInvoice,
+  createInvoice, createNote, deleteInvoice, emailInvoice, exportInvoices, getCorrection, getInvoice, invoicePdf, invoiceQr,
+  issueInvoice, listInvoices, refuseVoid, shareInvoice, updateInvoice, zatcaActivity,
 } from '../controllers/invoiceController.js';
 import { requireAuth } from '../middleware/auth.js';
 import { requirePermission } from '../middleware/roles.js';
@@ -18,6 +18,9 @@ router.get('/export', requireAuth, requirePermission('exports', 'view'), wrap(ex
 router.get('/:id', ...view, wrap(getInvoice));
 router.get('/:id/pdf', ...view, wrap(invoicePdf));
 router.get('/:id/qr.png', ...view, wrap(invoiceQr));
+router.get('/:id/correction', ...manage, wrap(getCorrection));
+// the owner's list of every exchange with ZATCA about this document
+router.get('/:id/zatca-activity', requireAuth, requirePermission('settings', 'manage'), wrap(zatcaActivity));
 
 router.post('/', ...manage, requireCompanyComplete, wrap(createInvoice));
 // PUT and PATCH both mean "edit": a draft can be edited, an issued one is refused and the attempt is logged
