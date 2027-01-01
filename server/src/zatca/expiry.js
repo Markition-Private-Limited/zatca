@@ -55,6 +55,7 @@ export async function certificateSummary(companyId, { now = dev.now() } = {}) {
     kind: chosen.workaround ? 'compliance' : 'production', // which certificate this is (compliance = sandbox workaround)
     environment: ob.environment,
     serial: v.serial,
+    startsAt: v.validFrom.toISOString(),
     milestone: dueMilestone(expiresAt, now),
   };
 }

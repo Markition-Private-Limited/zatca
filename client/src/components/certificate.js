@@ -10,6 +10,14 @@ const riyadh = { timeZone: 'Asia/Riyadh' };
 // "31 Dec 2031, 00:00", in Saudi time like the rest of the app
 export const saudiDateTime = (iso) =>
   new Date(iso).toLocaleString('en-GB', { ...riyadh, day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+export const saudiTime = (iso) => new Date(iso).toLocaleTimeString('en-GB', { ...riyadh, hour: '2-digit', minute: '2-digit', hour12: false });
+// how much of the certificate's life has passed, 0 to 100
+export const lifePassed = (c) => {
+  if (!c?.startsAt || !c?.expiresAt) return 0;
+  const a = new Date(c.startsAt).getTime();
+  const b = new Date(c.expiresAt).getTime();
+  return Math.max(0, Math.min(100, ((Date.now() - a) / (b - a)) * 100));
+};
 export const saudiDate = (iso) => new Date(iso).toLocaleDateString('en-GB', { ...riyadh, day: 'numeric', month: 'short', year: 'numeric' });
 const dayKey = (d) => new Date(d).toLocaleDateString('en-CA', riyadh);
 

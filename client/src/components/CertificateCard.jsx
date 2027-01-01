@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { api } from '../api/client.js';
 import { Bi, BiLines, Message } from './Bilingual.jsx';
 import { FieldError } from './RecordStates.jsx';
-import { certificateChanged, daysLeftText, saudiDate, saudiDateTime } from './certificate.js';
+import { certificateChanged, daysLeftText, lifePassed, saudiDate, saudiTime } from './certificate.js';
+import { IconShield } from './icons.jsx';
 
 export default function CertificateCard({ s, canManage, reload, refresh, openRenew = false }) {
   const c = s.certificate;
@@ -42,38 +43,63 @@ export default function CertificateCard({ s, canManage, reload, refresh, openRen
     }
   };
 
+  const pct = lifePassed(c);
+
   return (
-    <div className="card cert-card" id="certificate">
+    <div className={`card cert-card ${c.state}`} id="certificate">
       <div className="cert-head">
-        <h3 style={{ margin: 0 }}><Bi en="Signing certificate" ar="شهادة التوقيع" /></h3>
+        <span className="cert-icon"><IconShield /></span>
+        <h3><Bi en="Signing certificate" ar="شهادة التوقيع" /></h3>
         <span className={`cert-pill ${left.tone}`}><Bi en={left.en} ar={left.ar} /></span>
       </div>
+
       {c.expiresAt ? (
-        <p className="cert-date">
-          <span className="muted"><Bi en="Ends on" ar="تنتهي في" /></span>
-          <strong dir="ltr">{saudiDateTime(c.expiresAt)}</strong>
-          <span className="muted"><Bi en="(Saudi time)" ar="(بتوقيت السعودية)" /></span>
-        </p>
+        <div className="cert-main">
+          <div className="cert-when">
+            <span className="cert-label"><Bi en="Ends on" ar="تنتهي في" /></span>
+            <strong className="cert-big" dir="ltr">{saudiDate(c.expiresAt)}</strong>
+            <span className="muted" dir="ltr">{saudiTime(c.expiresAt)} · <Bi en="Saudi time" ar="بتوقيت السعودية" /></span>
+          </div>
+          <div className="cert-life">
+            <div className={`cert-bar ${left.tone}`} role="img" aria-label={`${Math.round(100 - pct)}%`}><span style={{ width: `${100 - pct}%` }} /></div>
+            <div className="cert-bar-labels muted" dir="ltr">
+              <span>{c.startsAt ? saudiDate(c.startsAt) : ''}</span>
+              <span>{saudiDate(c.expiresAt)}</span>
+            </div>
+          </div>
+        </div>
       ) : (
         <div className="error" role="alert"><BiLines en="The certificate could not be read. Contact support." ar="تعذّرت قراءة الشهادة. تواصل مع الدعم." /></div>
       )}
-      <p className="muted cert-kind">
-        {c.kind === 'compliance'
-          ? <BiLines en="Sandbox: documents are signed with the compliance certificate, so this is its end date." ar="البيئة التجريبية: تُوقَّع المستندات بشهادة الامتثال، لذلك هذا هو تاريخ انتهائها." />
-          : <BiLines en="Documents are signed with your production certificate." ar="تُوقَّع المستندات بشهادة التشغيل الخاصة بك." />}
-      </p>
-      {s.renewal?.lastRenewedAt && (
-        <p className="muted" style={{ margin: '4px 0' }}><Bi en="Last renewed:" ar="آخر تجديد:" /> <b>{saudiDate(s.renewal.lastRenewedAt)}</b></p>
-      )}
+
+      <dl className="cert-facts">
+        <div>
+          <dt><Bi en="Signed with" ar="يُوقَّع بـ" /></dt>
+          <dd>
+            {c.kind === 'compliance'
+              ? <Bi en="Compliance certificate (sandbox)" ar="شهادة الامتثال (البيئة التجريبية)" />
+              : <Bi en="Production certificate" ar="شهادة التشغيل" />}
+          </dd>
+        </div>
+        <div>
+          <dt><Bi en="Last renewed" ar="آخر تجديد" /></dt>
+          <dd dir="ltr">{s.renewal?.lastRenewedAt ? saudiDate(s.renewal.lastRenewedAt) : <span className="muted">—</span>}</dd>
+        </div>
+      </dl>
 
       {c.state === 'expired' && (
-        <div className="error" role="alert" style={{ marginTop: 10 }}>
+        <div className="error" role="alert">
           <BiLines en="The certificate has expired. New invoices and notes can’t be issued until you renew it." ar="انتهت صلاحية الشهادة. لا يمكن إصدار فواتير أو إشعارات جديدة حتى تجدّدها." />
         </div>
       )}
-      {done && <div className="success" style={{ marginTop: 10 }}><BiLines en="The certificate was renewed. Invoicing carries on with the same numbers." ar="تم تجديد الشهادة. تستمر الفوترة بالترقيم نفسه." /></div>}
+      {done && (
+        <div className="success cert-done" role="status">
+          <BiLines en="Renewed. Invoicing carries on with the same numbers." ar="تم التجديد. تستمر الفوترة بالترقيم نفسه." />
+          <button type="button" className="link-button" onClick={() => setDone(false)}><Bi en="Dismiss" ar="إخفاء" /></button>
+        </div>
+      )}
       {failure && !done && (
-        <div className="error" role="alert" style={{ marginTop: 10 }}>
+        <div className="error" role="alert">
           <b><Bi en="The last renewal did not work." ar="لم ينجح آخر تجديد." /></b> <Message text={failure.message} />
           <div className="muted" style={{ marginTop: 4 }}><BiLines en="Your current certificate is still in use." ar="ما زالت شهادتك الحالية قيد الاستخدام." /></div>
         </div>
@@ -82,9 +108,12 @@ export default function CertificateCard({ s, canManage, reload, refresh, openRen
       {canManage && (
         <div className="cert-renew">
           {!open ? (
-            <button type="button" className={urgent ? '' : 'secondary'} onClick={() => setOpen(true)}>
-              {urgent ? <Bi en="Renew now" ar="جدّد الآن" /> : <Bi en="Renew certificate" ar="تجديد الشهادة" />}
-            </button>
+            <div className="cert-actions">
+              <span className="muted"><BiLines en="Renew before it ends. Invoicing is not interrupted." ar="جدّدها قبل انتهائها. لا تتوقف الفوترة." /></span>
+              <button type="button" className={urgent ? '' : 'secondary'} onClick={() => setOpen(true)}>
+                {urgent ? <Bi en="Renew now" ar="جدّد الآن" /> : <Bi en="Renew certificate" ar="تجديد الشهادة" />}
+              </button>
+            </div>
           ) : (
             <div className="zs-box">
               <h4><Bi en="Renew the certificate" ar="تجديد الشهادة" /></h4>
@@ -97,16 +126,18 @@ export default function CertificateCard({ s, canManage, reload, refresh, openRen
                 <input value={otp} onChange={(e) => setOtp(e.target.value)} autoComplete="off" spellCheck="false" dir="ltr" disabled={busy} className={fieldError ? 'invalid' : ''} />
                 <FieldError text={fieldError} />
               </label>
-              <p className="muted" style={{ margin: '6px 0 10px' }}>
+              <p className="muted cert-note">
                 <BiLines en="Until the new certificate is in place you keep invoicing with the current one. Numbers, counters and history carry on unchanged." ar="إلى أن تصبح الشهادة الجديدة جاهزة تستمر في الفوترة بالشهادة الحالية. الأرقام والعدّادات والسجل تستمر دون تغيير." />
               </p>
               {error && <div className="error" role="alert"><Message text={error} /></div>}
-              <button type="button" disabled={busy || !otp.trim()} onClick={renew}>
-                {busy ? <Bi en="Please wait…" ar="يرجى الانتظار…" /> : <Bi en="Renew certificate" ar="تجديد الشهادة" />}
-              </button>
-              <button type="button" className="secondary" style={{ marginInlineStart: 8 }} disabled={busy} onClick={() => { setOpen(false); setError(''); }}>
-                <Bi en="Cancel" ar="إلغاء" />
-              </button>
+              <div className="cert-buttons">
+                <button type="button" disabled={busy || !otp.trim()} onClick={renew}>
+                  {busy ? <Bi en="Please wait…" ar="يرجى الانتظار…" /> : <Bi en="Renew certificate" ar="تجديد الشهادة" />}
+                </button>
+                <button type="button" className="secondary" disabled={busy} onClick={() => { setOpen(false); setError(''); }}>
+                  <Bi en="Cancel" ar="إلغاء" />
+                </button>
+              </div>
             </div>
           )}
         </div>
