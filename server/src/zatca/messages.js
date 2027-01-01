@@ -33,6 +33,13 @@ const RULES = [
     who: 'support', ...SUPPORT,
   },
   {
+    id: 'vat-not-in-certificate',
+    match: (c, t) => /^certificate-permissions$/i.test(c) || /only allowed to use the vat number that exists in the authentication certificate/i.test(t),
+    en: 'ZATCA only accepts documents for the VAT number inside the authentication certificate. In the ZATCA sandbox that number is 399999999900003.',
+    ar: 'تقبل الهيئة المستندات فقط للرقم الضريبي الموجود في شهادة المصادقة. في البيئة التجريبية للهيئة هذا الرقم هو 399999999900003.',
+    who: 'you', fieldEn: 'Settings → Company: set the VAT number to 399999999900003 (sandbox only), then set up ZATCA again.', fieldAr: 'الإعدادات ← الشركة: اجعل الرقم الضريبي 399999999900003 (للبيئة التجريبية فقط)، ثم أعد إعداد الربط بالهيئة.',
+  },
+  {
     id: 'cert-expired',
     match: (c, t) => /certificate/i.test(`${c} ${t}`) && /expire|validity period|not yet valid|no longer valid/i.test(`${c} ${t}`),
     en: 'The ZATCA certificate has expired. New documents cannot be accepted until the certificate is renewed.',

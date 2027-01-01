@@ -63,6 +63,38 @@ function Tests({ tests }) {
   );
 }
 
+// Sandbox only: ZATCA's sandbox accepts documents only for its own sample VAT number.
+function SandboxVat({ s, short = false }) {
+  if (!s.sandboxVat) return null;
+  const ok = s.vatMatchesSandbox;
+  const sample = <strong dir="ltr" className="zs-vat">{s.sandboxVat}</strong>;
+  const mine = <strong dir="ltr" className="zs-vat">{s.companyVat || '—'}</strong>;
+  return (
+    <div className={`card zs-sandbox-vat ${ok ? 'ok' : 'bad'}`} role={ok ? undefined : 'alert'}>
+      <strong><Bi en="ZATCA sandbox · testing only" ar="بيئة الهيئة التجريبية · للاختبار فقط" /></strong>
+      <p>
+        <BiLines
+          en={<>The sandbox accepts documents only for the VAT number {sample}. Use this VAT number for your company while you test.</>}
+          ar={<>تقبل البيئة التجريبية المستندات فقط للرقم الضريبي {sample}. استخدم هذا الرقم الضريبي لشركتك أثناء الاختبار.</>}
+        />
+      </p>
+      {!short && (
+        <p>
+          <BiLines
+            en={<>Your company VAT number: {mine} — {ok ? 'matches ✓' : 'does not match. ZATCA will reject your documents until you change it.'}</>}
+            ar={<>الرقم الضريبي لشركتك: {mine} — {ok ? 'مطابق ✓' : 'غير مطابق. سترفض الهيئة مستنداتك حتى تغيّره.'}</>}
+          />
+        </p>
+      )}
+      {!ok && (
+        <p>
+          <BiLines en={<>Change it in <Link to="/company-setup">Company settings</Link>, then set up ZATCA (again).</>} ar={<>غيّره من <Link to="/company-setup">إعدادات الشركة</Link>، ثم أعد إعداد الربط بالهيئة.</>} />
+        </p>
+      )}
+    </div>
+  );
+}
+
 function Wizard({ s, reload }) {
   const { refresh } = useAuth();
   const [otp, setOtp] = useState('');
@@ -105,6 +137,7 @@ function Wizard({ s, reload }) {
   return (
     <div>
       <Steps current={step} />
+      {step === 1 && <SandboxVat s={s} short={s.vatMatchesSandbox} />}
       {s.status === 'failed' && (
         <div className="error" role="alert"><Message text={s.lastError?.message || 'The setup failed.'} /></div>
       )}
@@ -237,6 +270,8 @@ export default function ZatcaSettings() {
               />
             </p>
           </div>
+
+          <SandboxVat s={s} />
 
           {connected && s.stats && <StatsCard stats={s.stats} />}
 

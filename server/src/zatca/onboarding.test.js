@@ -265,6 +265,9 @@ describe('ZATCA Phase 2 setup and signing', { skip }, () => {
     const { certificateInfo } = await import('./x509.js');
     const s = await call('GET', '/api/zatca/phase2', A.owner);
     assert.equal(s.body.signingWorkaround, true);
+    // the sandbox box on the settings screen: the one VAT number the sandbox accepts, and whether this company uses it
+    assert.equal(s.body.sandboxVat, '399999999900003');
+    assert.equal(s.body.vatMatchesSandbox, s.body.companyVat === '399999999900003');
     const ob = await M.ZatcaOnboarding.findOne({ companyId: A.owner.companyId });
     const doc = await M.Invoice.findOne({ companyId: A.owner.companyId, 'zatca.icv': 1 });
     const used = /<ds:X509Certificate>([^<]+)</.exec(doc.zatca.xml)[1];

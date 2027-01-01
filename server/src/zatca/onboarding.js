@@ -53,6 +53,10 @@ export const TEST_DOCUMENTS = Object.freeze([
 
 // ---- reading
 
+// The VAT number inside the sample production certificate that ZATCA's sandbox hands out to everyone. The sandbox only
+// accepts documents whose seller VAT is this number (checked on the real sandbox: any other VAT gets "certificate-permissions").
+export const SANDBOX_SAMPLE_VAT = '399999999900003';
+
 export const loadOnboarding = (companyId) => ZatcaOnboarding.findOne({ companyId });
 
 // what the screen may see: no key, no secret, no certificate text
@@ -70,6 +74,10 @@ export async function publicStatus(company, deps = {}) {
     connectedAt: company.zatcaConnectedAt || null,
     profileComplete: company.isProfileComplete(),
     configured: client.isConfigured ? client.isConfigured() : true,
+    // sandbox only: the one VAT number the sandbox accepts, and whether this company uses it
+    sandboxVat: (await requireAllowedEnvironment()) === 'sandbox' ? SANDBOX_SAMPLE_VAT : null,
+    vatMatchesSandbox: String(company.vatNumber || '') === SANDBOX_SAMPLE_VAT,
+    companyVat: String(company.vatNumber || ''),
     signingWorkaround, // sandbox only: documents are signed with the compliance certificate (see issue.js)
     otpValidMinutes: OTP_VALID_MINUTES,
     status: ob ? ob.status : 'not_started',

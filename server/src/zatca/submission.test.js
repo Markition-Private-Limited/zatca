@@ -629,6 +629,7 @@ describe('ZATCA messages in plain language', () => {
       ['invalid-invoice-hash', 'The invoice hash API body does not match the (calculated) Hash of the XML', /fingerprint/],
       ['BR-CO-15', 'Invoice total amount with VAT (BT-112) = ...', /rounding/],
       ['BR-KSA-EN16931-11', 'x', /rounding/],
+      ['certificate-permissions', 'User only allowed to use the vat number that exists in the authentication certificate', /399999999900003/],
       ['BR-KSA-17', 'Debit and credit note must contain the reason (KSA-10)', /why it was issued/],
       ['BR-KSA-56', 'the billing reference ID (BT-25) is mandatory', /invoice it belongs to/],
       ['BR-KSA-37', 'The seller address building number must contain 4 digits.', /company’s address/],

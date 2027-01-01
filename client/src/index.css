@@ -1668,6 +1668,10 @@ button.new-invoice svg { width: 18px; height: 18px; flex: 0 0 auto; }
 .zatca-banner-btn:hover { background: #fdecea; }
 @media (max-width: 900px) { .zatca-banner { padding: 10px 16px; } .zatca-banner-btn { width: 100%; } }
 .zs-workaround { border-color: #e0a29d; background: #fffafa; }
+.zs-sandbox-vat.ok { border-color: #b7d7bf; background: #f7fcf8; }
+.zs-sandbox-vat.bad { border-color: #e0a29d; background: #fffafa; }
+.zs-sandbox-vat p { margin: 6px 0 0; font-size: 13px; color: var(--text-muted); }
+.zs-vat { font-variant-numeric: tabular-nums; color: var(--text, #111); }
 .zs-workaround p { margin: 6px 0 0; font-size: 13px; color: var(--text-muted); }
 
 /* the top bar's menus (language) open over the reminder banner, not under it */

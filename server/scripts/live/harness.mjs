@@ -3,7 +3,7 @@
 // helpers to issue documents. Never talks to Simulation or Production. Needs local MongoDB (LIVE_MONGO_URI) and internet.
 import mongoose from 'mongoose';
 
-export async function startLive({ deps = {}, dbName = `zatca_live_${Date.now()}`, industry } = {}) {
+export async function startLive({ deps = {}, dbName = `zatca_live_${Date.now()}`, industry, vatNumber = '399999999900003' } = {}) {
   process.env.JWT_SECRET ||= 'live-harness-secret-for-local-use';
   process.env.CLIENT_URL ||= 'http://localhost:5173';
   process.env.ZATCA_KEY_SECRET ||= 'live-harness-key-secret-for-local-use-only';
@@ -26,7 +26,7 @@ export async function startLive({ deps = {}, dbName = `zatca_live_${Date.now()}`
   const owner = await User.findOne({ email });
   who.token = signAuthToken(owner);
   const c = await call('PUT', '/api/company', {
-    legalNameEn: 'Al Manar Trading', legalNameAr: 'المنار للتجارة', vatNumber: '399999999900003', crNumber: '1010010000',
+    legalNameEn: 'Al Manar Trading', legalNameAr: 'المنار للتجارة', vatNumber, crNumber: '1010010000',
     ...(industry ? { industry } : {}),
     address: { buildingNumber: '1111', streetName: 'Main Street', district: 'Olaya', city: 'Riyadh', postalCode: '12211', additionalNumber: '2222' },
   });
