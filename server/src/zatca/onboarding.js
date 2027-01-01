@@ -12,6 +12,7 @@ import { signInvoice } from './sign.js';
 import { decryptSecret } from './secretBox.js';
 import { chooseSigningCertificate } from './issue.js';
 import { zatcaStats } from './stats.js';
+import { certificateSummary } from './expiry.js';
 
 // The guided setup, step by step. Every step is saved, so closing the page loses nothing; the company stays in Phase 1
 // and keeps invoicing until the last step finishes (only completeProduction() sets Phase 2).
@@ -86,6 +87,8 @@ export async function publicStatus(company, deps = {}) {
     lastError: ob?.lastError ? { step: ob.lastError.step, code: ob.lastError.code, message: ob.lastError.message } : null,
     industry: company.industry || '',
     stats: (company.zatcaPhase || 1) === 2 ? await zatcaStats(company._id) : null,
+    // when the certificate the company signs with ends (read from the certificate itself), and the days left
+    certificate: (company.zatcaPhase || 1) === 2 ? await certificateSummary(company._id) : null,
   };
 }
 

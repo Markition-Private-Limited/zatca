@@ -4,7 +4,11 @@ import { HttpError } from '../utils/http.js';
 import { decryptSecret } from './secretBox.js';
 import { FIRST_PREVIOUS_HASH } from './xml.js';
 import { signInvoice } from './sign.js';
-import { certificateMatchesKey } from './x509.js';
+import { certificateMatchesKey, certificateValidity } from './x509.js';
+import * as dev from './devSwitches.js';
+
+// "31 Dec 2031", in Saudi time like the rest of the app
+export const saudiDate = (d) => new Date(d).toLocaleDateString('en-GB', { timeZone: 'Asia/Riyadh', day: 'numeric', month: 'short', year: 'numeric' });
 
 // Which certificate signs the documents.
 // Normal rule: the production certificate, which must belong to the company's private key (checked here every time).
@@ -35,6 +39,15 @@ export async function loadSigningMaterial(companyId) {
     throw new HttpError(409, {
       code: 'CERTIFICATE_KEY_MISMATCH',
       error: 'The ZATCA certificate does not belong to this company’s signing key, so nothing was signed. Contact support.',
+    });
+  }
+  // A certificate that has ended can't sign new documents: ZATCA would refuse them. (Documents signed before it ended, and
+  // not yet sent, are sent as they are: ZATCA decides.) The fix is a renewal, which the message points to.
+  const endsAt = dev.certificateExpiryOverride(companyId) || certificateValidity(chosen.certificate).validTo;
+  if (endsAt.getTime() <= dev.now().getTime()) {
+    throw new HttpError(409, {
+      code: 'CERTIFICATE_EXPIRED',
+      error: `The ZATCA certificate expired on ${saudiDate(endsAt)}. New documents can’t be issued until it is renewed. Renew it in ZATCA settings.`,
     });
   }
   return { privateKeyPem, certificate: chosen.certificate };

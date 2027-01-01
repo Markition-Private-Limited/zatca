@@ -1,0 +1,184 @@
+// Certificate expiry, reminders and renewal. They need MongoDB (TEST_MONGO_URI) and OpenSSL. ZATCA is replaced by a
+// stand-in: no live call is made.
+import { describe, it, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import mongoose from 'mongoose';
+import { ZatcaApiError } from './client.js';
+import { buildCsr } from './csr.js';
+import { issueFromCsr, makeTestMaterial, opensslAvailable } from './testCertificate.js';
+import * as dev from './devSwitches.js';
+
+const BASE_URI = process.env.TEST_MONGO_URI;
+const skip = (!BASE_URI && 'TEST_MONGO_URI is not set') || (!opensslAvailable() && 'OpenSSL is needed');
+const URI = BASE_URI ? BASE_URI.replace(/(\/[^/?]+)(\?|$)/, '$1_zcert$2') : '';
+const OTP = '123345';
+const DAY = 24 * 60 * 60 * 1000;
+
+describe('ZATCA certificate expiry, reminders and renewal', { skip }, () => {
+  let server, base, M, fake, cert;
+  const A = {};
+  const calls = [];
+  const secretsSeen = []; // every secret the stand-in handed out: none may turn up in a screen, a log or the audit trail
+
+  async function call(method, path, who, body) {
+    const res = await fetch(base + path, {
+      method,
+      headers: { 'Content-Type': 'application/json', ...(who ? { Authorization: `Bearer ${who.token}` } : {}) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    return { status: res.status, body: await res.json().catch(() => null) };
+  }
+  const line = () => ({ nameEn: 'Consulting', nameAr: 'استشارات', quantity: 1, unitPrice: 100, discount: 0, vatCategory: 'standard' });
+  const issue = (who, extra = {}) => call('POST', '/api/invoices', who, { invoiceType: 'simplified', lines: [line()], issue: true, ...extra });
+  const secret = (s) => { secretsSeen.push(s); return s; };
+
+  // sign up an owner and take the company through the whole setup, with the stand-in answering for ZATCA
+  async function connectedCompany(tag, vat = '399999999900003') {
+    const { User } = M;
+    const { signAuthToken } = await import('../utils/tokens.js');
+    const who = {};
+    const email = `owner-${tag}@example.com`;
+    assert.equal((await call('POST', '/api/auth/signup', null, { email, mobile: '0500000001', password: 'password123' })).status, 201);
+    who.owner = await User.findOne({ email });
+    who.owner.token = signAuthToken(who.owner);
+    who.token = who.owner.token;
+    const c = await call('PUT', '/api/company', who, {
+      legalNameEn: `Co ${tag}`, legalNameAr: 'شركة', vatNumber: vat, crNumber: '1010010000',
+      address: { buildingNumber: '1111', streetName: 'Main Street', district: 'Olaya', city: 'Riyadh', postalCode: '12211', additionalNumber: '2222' },
+    });
+    assert.equal(c.status, 200, JSON.stringify(c.body));
+    assert.equal((await call('POST', '/api/zatca/phase2/start', who)).status, 200);
+    assert.equal((await call('POST', '/api/zatca/phase2/otp', who, { otp: OTP, industry: 'Retail' })).status, 200);
+    assert.equal((await call('POST', '/api/zatca/phase2/tests', who)).status, 200);
+    const f = await call('POST', '/api/zatca/phase2/finish', who);
+    assert.equal(f.status, 200, JSON.stringify(f.body));
+    who.companyId = String(who.owner.companyId);
+    return who;
+  }
+
+  before(async () => {
+    process.env.JWT_SECRET ||= 'test-secret-for-tests-only';
+    process.env.CLIENT_URL ||= 'http://localhost:5173';
+    process.env.ZATCA_KEY_SECRET ||= 'test-key-secret-for-tests-only-0123456789';
+    await mongoose.connect(URI);
+    await mongoose.connection.dropDatabase();
+    const { createApp } = await import('../app.js');
+    const { User } = await import('../models/User.js');
+    const { Company } = await import('../models/Company.js');
+    const { Invoice } = await import('../models/Invoice.js');
+    const { AuditLog } = await import('../models/AuditLog.js');
+    const { ZatcaOnboarding } = await import('../models/ZatcaOnboarding.js');
+    M = { User, Company, Invoice, AuditLog, ZatcaOnboarding };
+    await Invoice.init();
+
+    // the stand-in for ZATCA. Like the real sandbox, its production certificate is a fixed sample that is not made from our key.
+    cert = makeTestMaterial('STAND-IN-CA');
+    fake = { renew: 'ok', renewAnswerAfterTests: 'ok', failDoc: null };
+    const client = {
+      async requestComplianceCsid({ csrPem, otp }) {
+        calls.push(['compliance', otp]);
+        if (otp !== OTP) throw new ZatcaApiError('wrong_otp', 'bad');
+        return { certificate: issueFromCsr(csrPem, cert), secret: secret('compliance-secret-value-123'), requestId: '1001' };
+      },
+      async submitComplianceInvoice() {
+        calls.push(['test']);
+        const n = calls.filter((c) => c[0] === 'test').length;
+        if (fake.failDoc === n) return { passed: false, messages: ['BR-KSA-XX: the stand-in says no'] };
+        return { passed: true, messages: [] };
+      },
+      async requestProductionCsid({ requestId }) {
+        calls.push(['production', requestId]);
+        return { certificate: cert.certificate, secret: secret('production-secret-value-456'), requestId: '2002' };
+      },
+      async renewProductionCsid({ csrPem, otp }) {
+        calls.push(['renew', otp]);
+        if (otp !== OTP) throw new ZatcaApiError('wrong_otp', 'bad');
+        if (fake.renew === 'fail') throw new ZatcaApiError('rejected', 'Invalid-CSR: the stand-in does not like it');
+        if (fake.renew === 'unavailable') throw new ZatcaApiError('unavailable', 'down');
+        if (fake.renew === 'not_compliant' || fake.renew === 'not_compliant_no_id') {
+          return { kind: 'not_compliant', complianceCertificate: issueFromCsr(csrPem, cert), complianceSecret: secret('renew-compliance-secret-789'), requestId: fake.renew === 'not_compliant' ? '3003' : '' };
+        }
+        return { kind: 'issued', certificate: cert.certificate, secret: secret('renewed-production-secret-321'), requestId: '4004' };
+      },
+    };
+    server = createApp({ zatca: { client, buildCsr, autoSend: false } }).listen(0);
+    base = `http://127.0.0.1:${server.address().port}`;
+    Object.assign(A, await connectedCompany('a'));
+  });
+
+  after(async () => {
+    server?.close();
+    dev.resetSwitches();
+    if (mongoose.connection.readyState === 1) {
+      await mongoose.connection.dropDatabase();
+      await mongoose.disconnect();
+    }
+  });
+
+  it('reads the expiry date from the certificate the company signs with (the compliance one in the sandbox)', async () => {
+    const ob = await M.ZatcaOnboarding.findOne({ companyId: A.companyId });
+    const { certificateValidity } = await import('./x509.js');
+    const s = await call('GET', '/api/zatca/phase2', A.owner);
+    assert.equal(s.status, 200);
+    assert.equal(s.body.certificate.kind, 'compliance', 'sandbox workaround: it signs with the compliance certificate');
+    assert.equal(new Date(s.body.certificate.expiresAt).getTime(), certificateValidity(ob.complianceCertificate).validTo.getTime());
+    assert.ok(s.body.certificate.daysLeft >= 1 && s.body.certificate.daysLeft <= 3, `test certificates last 2 days, got ${s.body.certificate.daysLeft}`);
+    const light = await call('GET', '/api/zatca/certificate', A.owner);
+    assert.equal(light.body.certificate.expiresAt, s.body.certificate.expiresAt);
+    assert.equal((await call('GET', '/api/zatca/certificate', null)).status, 401);
+  });
+
+  it('counts days left from the exact moment, and picks the right reminder', async () => {
+    const { describeExpiry, dueMilestone } = await import('./expiry.js');
+    const end = new Date('2031-12-31T21:00:00Z');
+    const at = (ms) => new Date(end.getTime() - ms);
+    assert.equal(describeExpiry(end, at(30 * DAY)).daysLeft, 30);
+    assert.equal(describeExpiry(end, at(29.2 * DAY)).daysLeft, 30, 'a part of a day counts as a day left');
+    assert.equal(describeExpiry(end, at(14 * DAY)).state, 'soon');
+    assert.equal(describeExpiry(end, at(14 * DAY + 1000)).state, 'ok');
+    assert.equal(describeExpiry(end, at(-1000)).state, 'expired');
+    assert.equal(describeExpiry(end, at(-1000)).daysLeft, 0);
+    assert.equal(dueMilestone(end, at(31 * DAY)), null);
+    assert.equal(dueMilestone(end, at(30 * DAY)), 30);
+    assert.equal(dueMilestone(end, at(10 * DAY)), 14, 'first seen at 10 days: the 14-day reminder, not also the 30');
+    assert.equal(dueMilestone(end, at(3 * DAY)), 3);
+    assert.equal(dueMilestone(end, at(2 * 60 * 60 * 1000)), 3, 'still the day before in Saudi time');
+    assert.equal(dueMilestone(end, new Date('2031-12-31T22:00:00Z')), 0, '1 Jan 01:00 Saudi time: the day it ended has passed');
+    const evening = new Date('2031-12-31T15:00:00Z'); // ends at 18:00 Saudi time
+    assert.equal(dueMilestone(evening, new Date('2031-12-31T05:00:00Z')), 0, '08:00 Saudi time on the day it expires: that day is the reminder day');
+  });
+
+  it('never lets a test value reach the stored certificate, and is refused on a deployed server', async () => {
+    const before = await M.ZatcaOnboarding.findOne({ companyId: A.companyId }).lean();
+    dev.setCertificateExpiry(A.companyId, new Date(Date.now() + 5 * DAY));
+    const s = await call('GET', '/api/zatca/phase2', A.owner);
+    assert.equal(s.body.certificate.daysLeft, 5);
+    const after = await M.ZatcaOnboarding.findOne({ companyId: A.companyId }).lean();
+    assert.deepEqual(after, before, 'nothing was written');
+    dev.setCertificateExpiry(A.companyId, null);
+    process.env.STAGING = 'true';
+    try {
+      assert.throws(() => dev.setCertificateExpiry(A.companyId, new Date()), /not available on a deployed server/);
+    } finally {
+      delete process.env.STAGING;
+    }
+    assert.ok((await call('GET', '/api/zatca/phase2', A.owner)).body.certificate.daysLeft <= 3);
+  });
+
+  it('blocks new Phase 2 documents once the certificate has expired, with a message that points to renewal', async () => {
+    const ok = await issue(A.owner);
+    assert.equal(ok.status, 201, JSON.stringify(ok.body));
+    dev.setCertificateExpiry(A.companyId, new Date(Date.now() - 60 * 1000));
+    try {
+      const blocked = await issue(A.owner);
+      assert.equal(blocked.status, 409);
+      assert.equal(blocked.body.code, 'CERTIFICATE_EXPIRED');
+      assert.match(blocked.body.error, /expired on .* renewed/i);
+      assert.equal((await call('GET', '/api/zatca/certificate', A.owner)).body.certificate.state, 'expired');
+      assert.equal(await M.Invoice.countDocuments({ companyId: A.companyId, status: 'issued' }), 1, 'nothing was issued');
+    } finally {
+      dev.setCertificateExpiry(A.companyId, null);
+    }
+    assert.equal((await issue(A.owner)).status, 201, 'issuing works again once the date is normal');
+  });
+});

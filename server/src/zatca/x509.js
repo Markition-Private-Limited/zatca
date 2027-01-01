@@ -48,6 +48,12 @@ export function certificateInfo(certificate) {
   };
 }
 
+// when the certificate starts and ends (read from the certificate itself), and its serial number (public)
+export function certificateValidity(certificate) {
+  const x = new crypto.X509Certificate(pemFromBase64(certificate));
+  return { validFrom: new Date(x.validFrom), validTo: new Date(x.validTo), serial: x.serialNumber };
+}
+
 // does this certificate belong to this private key? (the certificate's public key must be the key's own public key)
 export function certificateMatchesKey(certificate, privateKeyPem) {
   const own = crypto.createPublicKey(crypto.createPrivateKey(privateKeyPem)).export({ type: 'spki', format: 'der' });

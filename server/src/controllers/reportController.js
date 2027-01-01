@@ -1,5 +1,6 @@
 import ExcelJS from 'exceljs';
 import { zatcaStats } from '../zatca/stats.js';
+import { certificateSummary } from '../zatca/expiry.js';
 import { Invoice } from '../models/Invoice.js';
 import { Company } from '../models/Company.js';
 import { HttpError } from '../utils/http.js';
@@ -75,7 +76,7 @@ export async function dashboard(req, res) {
   const co = await Company.findById(req.user.companyId).select('zatcaPhase zatcaConnectedAt');
 
   return res.json({
-    zatca: { phase: co?.zatcaPhase || 1, connectedAt: co?.zatcaConnectedAt || null, stats: co?.zatcaPhase === 2 ? await zatcaStats(req.user.companyId) : null },
+    zatca: { phase: co?.zatcaPhase || 1, connectedAt: co?.zatcaConnectedAt || null, stats: co?.zatcaPhase === 2 ? await zatcaStats(req.user.companyId) : null, certificate: co?.zatcaPhase === 2 ? await certificateSummary(req.user.companyId) : null },
     month: months[5].key,
     current,
     previous,

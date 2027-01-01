@@ -21,9 +21,22 @@ export function advanceClock(hours) {
   if (!Number.isFinite(h) || h < 0 || h > 24 * 30) throw new Error('Give a number of hours between 0 and 720.');
   state.clockOffsetMs += h * 3600 * 1000;
 }
+// Development and tests only: pretend a company's signing certificate ends on another date. Held in memory only: nothing
+// is saved, so no stored certificate or date is ever changed, and a deployed server ignores it (it is refused there).
+const expiryOverrides = new Map();
+export function setCertificateExpiry(companyId, date) {
+  guard();
+  if (date === null || date === undefined) return void expiryOverrides.delete(String(companyId));
+  const d = new Date(date);
+  if (Number.isNaN(d.getTime())) throw new Error('Give a valid date.');
+  expiryOverrides.set(String(companyId), d);
+}
+export const certificateExpiryOverride = (companyId) => (deployed() ? null : expiryOverrides.get(String(companyId)) || null);
+
 export function resetSwitches() {
   state.unreachable = false;
   state.clockOffsetMs = 0;
+  expiryOverrides.clear();
 }
 
 // "now" as the sender and the 12-hour alert see it

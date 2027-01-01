@@ -1,6 +1,7 @@
 import { Company } from '../models/Company.js';
 import { audit } from '../models/AuditLog.js';
 import { HttpError } from '../utils/http.js';
+import { certificateSummary } from '../zatca/expiry.js';
 import { begin, completeProduction, publicStatus, restart, runTests, submitOtp } from '../zatca/onboarding.js';
 
 // The ZATCA Phase 2 setup, for the company's owner only. The company is always the signed-in user's own, never one
@@ -17,6 +18,9 @@ export function zatcaController(deps = {}) {
 
   return {
     status: async (req, res) => res.json(await publicStatus(await company(req), deps)),
+
+    // just the certificate's dates, for the banner and the dashboard: every signed-in member of the company may see them
+    certificate: async (req, res) => res.json({ certificate: await certificateSummary(req.user.companyId) }),
 
     start: async (req, res) => {
       const c = await company(req);

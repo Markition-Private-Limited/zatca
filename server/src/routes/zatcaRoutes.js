@@ -11,6 +11,7 @@ export function zatcaRoutes(deps = {}) {
   const c = zatcaController(deps);
   const owner = [requireAuth, requirePermission('settings', 'manage')];
   router.get('/phase2', ...owner, wrap(c.status));
+  router.get('/certificate', requireAuth, wrap(c.certificate)); // dates only, no permission needed beyond being signed in
   router.post('/phase2/start', ...owner, wrap(c.start));
   router.post('/phase2/otp', ...owner, wrap(c.otp));
   router.post('/phase2/tests', ...owner, wrap(c.tests));
