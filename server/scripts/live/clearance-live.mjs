@@ -56,14 +56,19 @@ await send();
 const f = await doc(fixed.body.invoice.id);
 ok('corrected new invoice (new number/uuid, chained after the rejected one) is Cleared', f.zatca.status === 'cleared' && f.number !== r.number && f.uuid !== r.uuid && f.zatca.icv === r.zatca.icv + 1, `${f.zatca.status}`);
 
-// 3. simplified: shown with QR in under 3 seconds, Reported in the background
+// 3. simplified: shown with QR in under 3 seconds and left for the job (nothing is sent after the reply);
+//    standard: cleared before the reply comes back
 S.configureSubmission({ autoKick: true });
 const t0 = Date.now();
 const s1 = await simp();
 const took = Date.now() - t0;
 ok('simplified: issued with QR in under 3 s', s1.status === 201 && !!s1.body.invoice.qr && took < 3000, `${took} ms`);
-for (let i = 0; i < 20 && (await doc(s1.body.invoice.id)).zatca.status !== 'reported'; i += 1) await new Promise((x) => setTimeout(x, 500));
-ok('simplified: becomes Reported in the background', (await doc(s1.body.invoice.id)).zatca.status === 'reported');
+await new Promise((x) => setTimeout(x, 2500));
+ok('simplified: still Pending after the reply (nothing is sent in the background)', (await doc(s1.body.invoice.id)).zatca.status === 'pending');
+await send(); // the job
+ok('simplified: the job reports it', (await doc(s1.body.invoice.id)).zatca.status === 'reported');
+const s2 = await std();
+ok('standard: Cleared inside the request (the reply already says so)', s2.status === 201 && s2.body.invoice.zatca.status === 'cleared', s2.body.invoice?.zatca?.status);
 S.configureSubmission({ autoKick: false });
 
 // 4. ZATCA off: 5 simplified invoices Pending; on again: all Reported in order, no duplicates
