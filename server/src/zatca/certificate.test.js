@@ -18,6 +18,7 @@ describe('ZATCA certificate expiry, reminders and renewal', { skip }, () => {
   let server, base, M, fake, cert;
   const A = {};
   const calls = [];
+  const alerts = []; // what support would be told
   const secretsSeen = []; // every secret the stand-in handed out: none may turn up in a screen, a log or the audit trail
 
   async function call(method, path, who, body) {
@@ -92,16 +93,22 @@ describe('ZATCA certificate expiry, reminders and renewal', { skip }, () => {
       },
       async renewProductionCsid({ csrPem, otp }) {
         calls.push(['renew', otp]);
+        if (fake.delay) await new Promise((r) => setTimeout(r, fake.delay));
         if (otp !== OTP) throw new ZatcaApiError('wrong_otp', 'bad');
         if (fake.renew === 'fail') throw new ZatcaApiError('rejected', 'Invalid-CSR: the stand-in does not like it');
         if (fake.renew === 'unavailable') throw new ZatcaApiError('unavailable', 'down');
+        if (fake.renew === 'not_compliant_no_id' && fake.secondCall) {
+          fake.secondCall = false;
+          return { kind: 'issued', certificate: cert.certificate, secret: secret('renewed-again-secret-654'), requestId: '4005' };
+        }
         if (fake.renew === 'not_compliant' || fake.renew === 'not_compliant_no_id') {
+          fake.secondCall = fake.renew === 'not_compliant_no_id';
           return { kind: 'not_compliant', complianceCertificate: issueFromCsr(csrPem, cert), complianceSecret: secret('renew-compliance-secret-789'), requestId: fake.renew === 'not_compliant' ? '3003' : '' };
         }
         return { kind: 'issued', certificate: cert.certificate, secret: secret('renewed-production-secret-321'), requestId: '4004' };
       },
     };
-    server = createApp({ zatca: { client, buildCsr, autoSend: false } }).listen(0);
+    server = createApp({ zatca: { client, buildCsr, autoSend: false, support: (m) => alerts.push(m) } }).listen(0);
     base = `http://127.0.0.1:${server.address().port}`;
     Object.assign(A, await connectedCompany('a'));
   });
@@ -243,5 +250,155 @@ describe('ZATCA certificate expiry, reminders and renewal', { skip }, () => {
     await call('POST', '/api/notifications/read', A.owner, {});
     assert.equal((await call('GET', '/api/notifications', A.owner)).body.unread, 0);
     assert.equal((await call('GET', '/api/notifications', null)).status, 401);
+  });
+
+  // ---- renewal
+
+  const stored = () => M.ZatcaOnboarding.findOne({ companyId: A.companyId }).select('+privateKeyEncrypted +productionSecretEncrypted +complianceSecretEncrypted').lean();
+  const material = (o) => JSON.stringify([o.privateKeyEncrypted, o.productionCertificate, o.productionSecretEncrypted, o.complianceCertificate, o.complianceSecretEncrypted, o.productionRequestId, o.complianceRequestId]);
+  const lastDoc = () => M.Invoice.findOne({ companyId: A.companyId, 'zatca.icv': { $type: 'number' } }).sort({ 'zatca.icv': -1 }).lean();
+  const renew = (who = A.owner, otp = OTP) => call('POST', '/api/zatca/phase2/renew', who, { otp });
+
+  it('renews in the sandbox: a new key and certificates, and numbering and the chain go on without a gap', async () => {
+    fake.renew = 'ok';
+    assert.equal((await issue(A.owner)).status, 201);
+    const last = await lastDoc();
+    const before = await stored();
+    const beforeSerial = (await call('GET', '/api/zatca/certificate', A.owner)).body.certificate.serial;
+    const r = await renew();
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    const after = await stored();
+    assert.notEqual(after.privateKeyEncrypted, before.privateKeyEncrypted, 'a new key');
+    assert.notEqual(after.complianceCertificate, before.complianceCertificate, 'the sandbox also gets a new compliance certificate, made from the new key');
+    assert.ok(after.renewal.lastRenewedAt);
+    assert.equal(after.renewal.lockedAt, undefined, 'the lock is released');
+    const s = await call('GET', '/api/zatca/phase2', A.owner);
+    assert.equal(s.body.certificate.kind, 'compliance');
+    assert.notEqual(s.body.certificate.serial, beforeSerial, 'a new certificate');
+    assert.ok(s.body.renewal.lastRenewedAt);
+    // the next document continues the chain
+    const next = await issue(A.owner);
+    assert.equal(next.status, 201, JSON.stringify(next.body));
+    const nextDoc = await lastDoc();
+    assert.equal(nextDoc.zatca.icv, last.zatca.icv + 1, 'the counter goes on');
+    assert.equal(nextDoc.zatca.previousHash, last.zatca.hash, 'the chain goes on');
+    assert.equal(nextDoc.sequence, last.sequence + 1, 'the numbering goes on');
+    const { certificateValidity } = await import('./x509.js');
+    assert.ok(certificateValidity(after.complianceCertificate).validTo > new Date(), 'the new certificate is in date');
+    assert.ok(calls.some((c) => c[0] === 'renew') && calls.filter((c) => c[0] === 'compliance').length >= 2, 'renewal, then a new compliance certificate for the sandbox');
+  });
+
+  it('keeps every key, secret and code out of screens, the audit trail and the database errors', async () => {
+    const texts = [];
+    texts.push(JSON.stringify((await call('GET', '/api/zatca/phase2', A.owner)).body));
+    texts.push(JSON.stringify((await call('GET', '/api/notifications', A.owner)).body));
+    texts.push(JSON.stringify(await M.AuditLog.find({ companyId: A.companyId }).lean()));
+    const ob = await M.ZatcaOnboarding.findOne({ companyId: A.companyId }).lean();
+    texts.push(JSON.stringify(ob.renewal || {}), JSON.stringify(ob.lastError || {}));
+    const all = texts.join('\n');
+    for (const s of secretsSeen) assert.ok(!all.includes(s), 'a secret leaked');
+    assert.ok(!all.includes(OTP), 'the code leaked');
+    assert.ok(!/BEGIN (EC )?PRIVATE KEY/.test(all));
+    const actions = (await M.AuditLog.find({ companyId: A.companyId }).lean()).map((a) => a.action);
+    assert.ok(actions.includes('zatca.renewal_started') && actions.includes('zatca.renewal_completed'), actions.join());
+  });
+
+  it('a failed renewal changes nothing: the current certificate keeps signing, the owner reads why, support is told', async () => {
+    fake.renew = 'fail';
+    const before = material(await stored());
+    const alertsBefore = alerts.length;
+    const r = await renew();
+    assert.equal(r.status, 422);
+    assert.match(r.body.error, /did not accept|Invalid-CSR/i);
+    assert.equal(material(await stored()), before, 'the key and certificates are exactly as they were');
+    assert.equal(alerts.length, alertsBefore + 1, 'support was told');
+    assert.ok(!alerts.at(-1).includes(OTP));
+    const s = await call('GET', '/api/zatca/phase2', A.owner);
+    assert.match(s.body.renewal.lastError.message, /\S/);
+    assert.equal(s.body.renewal.inProgress, false, 'it can be tried again');
+    assert.equal((await issue(A.owner)).status, 201, 'invoicing carries on with the current certificate');
+    // a wrong code is the owner's to fix: no alert to support
+    fake.renew = 'ok';
+    const wrong = await renew(A.owner, 'WRONG-1');
+    assert.equal(wrong.status, 422);
+    assert.equal(wrong.body.code, 'wrong_otp');
+    assert.equal(alerts.length, alertsBefore + 1, 'no alert for a wrong code');
+    // ZATCA unreachable
+    fake.renew = 'unavailable';
+    const down = await renew();
+    assert.equal(down.status, 422);
+    assert.match(down.body.error, /could not be reached/i);
+    assert.equal(material(await stored()), before);
+    fake.renew = 'ok';
+  });
+
+  it('when ZATCA asks for the compliance tests (428): runs them, then asks for the certificate with the request ID', async () => {
+    fake.renew = 'not_compliant';
+    const before = await stored();
+    const testsBefore = calls.filter((c) => c[0] === 'test').length;
+    const callsBefore = calls.length;
+    const r = await renew();
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    const mine = calls.slice(callsBefore);
+    assert.equal(mine.filter((c) => c[0] === 'test').length, 6, 'all six test documents');
+    assert.deepEqual(mine.find((c) => c[0] === 'production'), ['production', '3003'], 'with the request ID from the 428');
+    assert.equal(mine.filter((c) => c[0] === 'renew').length, 1, 'no second PATCH');
+    assert.equal(mine.filter((c) => c[0] === 'compliance').length, 0, 'the compliance certificate came with the 428');
+    assert.equal((await stored()).productionRequestId, '2002');
+    assert.notEqual((await stored()).privateKeyEncrypted, before.privateKeyEncrypted);
+    assert.equal(calls.filter((c) => c[0] === 'test').length, testsBefore + 6);
+    assert.equal((await issue(A.owner)).status, 201);
+  });
+
+  it('a failed compliance test during renewal keeps the old certificate and says to start again with a new code', async () => {
+    fake.renew = 'not_compliant';
+    const before = material(await stored());
+    fake.failDoc = calls.filter((c) => c[0] === 'test').length + 3; // the third test document fails
+    const alertsBefore = alerts.length;
+    const r = await renew();
+    fake.failDoc = null;
+    assert.equal(r.status, 422);
+    assert.equal(r.body.code, 'test_failed');
+    assert.match(r.body.error, /current certificate stays in use/i);
+    assert.match(r.body.error, /new code/i);
+    assert.equal(material(await stored()), before);
+    assert.equal(alerts.length, alertsBefore + 1);
+    assert.equal((await issue(A.owner)).status, 201);
+  });
+
+  it('when the 428 has no request ID: sends the same request again (unconfirmed path)', async () => {
+    fake.renew = 'not_compliant_no_id';
+    const callsBefore = calls.length;
+    const r = await renew();
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    const mine = calls.slice(callsBefore);
+    assert.equal(mine.filter((c) => c[0] === 'renew').length, 2, 'the PATCH was sent again');
+    assert.equal(mine.filter((c) => c[0] === 'production').length, 0);
+    assert.equal(mine.filter((c) => c[0] === 'test').length, 6);
+    fake.renew = 'ok';
+  });
+
+  it('runs one renewal at a time, and only for the owner of a connected company', async () => {
+    fake.delay = 200;
+    const [a, b] = await Promise.all([renew(), renew()]);
+    fake.delay = 0;
+    assert.deepEqual([a.status, b.status].sort(), [200, 409], 'one ran, the other was told to wait');
+    assert.equal([a, b].find((x) => x.status === 409).body.code, 'RENEWAL_RUNNING');
+    assert.equal((await call('POST', '/api/zatca/phase2/renew', null, { otp: OTP })).status, 401);
+    const noCode = await call('POST', '/api/zatca/phase2/renew', A.owner, {});
+    assert.equal(noCode.status, 400);
+    assert.ok(noCode.body.fields.otp);
+  });
+
+  it('an expired certificate is fixed by renewing: issuing works again afterwards', async () => {
+    fake.renew = 'ok';
+    dev.setCertificateExpiry(A.companyId, new Date(Date.now() - 60 * 1000));
+    const blocked = await issue(A.owner);
+    assert.equal(blocked.status, 409);
+    assert.equal(blocked.body.code, 'CERTIFICATE_EXPIRED');
+    assert.equal((await renew()).status, 200, 'renewing is allowed while expired');
+    const after = await issue(A.owner);
+    assert.equal(after.status, 201, JSON.stringify(after.body));
+    assert.notEqual((await call('GET', '/api/zatca/certificate', A.owner)).body.certificate.state, 'expired');
   });
 });

@@ -17,5 +17,6 @@ export function zatcaRoutes(deps = {}) {
   router.post('/phase2/tests', ...owner, wrap(c.tests));
   router.post('/phase2/finish', ...owner, wrap(c.finish));
   router.post('/phase2/restart', ...owner, wrap(c.restart));
+  router.post('/phase2/renew', ...owner, wrap(c.renew));
   return router;
 }

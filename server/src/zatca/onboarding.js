@@ -17,6 +17,7 @@ import { certificateSummary } from './expiry.js';
 // The guided setup, step by step. Every step is saved, so closing the page loses nothing; the company stays in Phase 1
 // and keeps invoicing until the last step finishes (only completeProduction() sets Phase 2).
 
+export const RENEWAL_LOCK_MS = 10 * 60 * 1000;
 export const OTP_VALID_MINUTES = 60; // ZATCA: a code stops working 1 hour after it was created
 
 const MESSAGES = {
@@ -25,6 +26,7 @@ const MESSAGES = {
   unavailable: 'ZATCA could not be reached. Wait a few minutes and try again.',
   not_configured: 'The connection to ZATCA is not set up on this server yet. Nothing was sent.',
   rejected: 'ZATCA did not accept the request.',
+  credentials: 'ZATCA did not accept the current certificate (it may have ended or been withdrawn). Contact support.',
 };
 
 // Anything written to the log or shown must never hold a secret: cut out long coded text, PEM blocks and anything given.
@@ -37,7 +39,7 @@ export function scrub(text, secrets = []) {
     .slice(0, 500);
 }
 
-const wording = (err, secrets) => {
+export const wording = (err, secrets) => {
   const base = MESSAGES[err.code] || MESSAGES.rejected;
   const extra = err.code === 'rejected' && err.message ? ` ${scrub(err.message, secrets)}` : '';
   return `${base}${extra}`;
@@ -87,6 +89,7 @@ export async function publicStatus(company, deps = {}) {
     lastError: ob?.lastError ? { step: ob.lastError.step, code: ob.lastError.code, message: ob.lastError.message } : null,
     industry: company.industry || '',
     stats: (company.zatcaPhase || 1) === 2 ? await zatcaStats(company._id) : null,
+    renewal: ob?.renewal ? { lastRenewedAt: ob.renewal.lastRenewedAt || null, lastError: ob.renewal.lastError ? { message: ob.renewal.lastError.message, at: ob.renewal.lastError.at } : null, inProgress: Boolean(ob.renewal.lockedAt && Date.now() - ob.renewal.lockedAt.getTime() < RENEWAL_LOCK_MS) } : null,
     // when the certificate the company signs with ends (read from the certificate itself), and the days left
     certificate: (company.zatcaPhase || 1) === 2 ? await certificateSummary(company._id) : null,
   };
@@ -177,7 +180,7 @@ export async function submitOtp(company, otp, { client = defaultZatcaClient, bui
 
 // ---- step 3
 
-function sampleDocument(company, test, n, originalNumber) {
+export function sampleDocument(company, test, n, originalNumber) {
   const seller = {
     nameEn: company.legalNameEn,
     nameAr: company.legalNameAr,

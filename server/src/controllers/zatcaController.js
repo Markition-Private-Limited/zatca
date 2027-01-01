@@ -2,6 +2,7 @@ import { Company } from '../models/Company.js';
 import { audit } from '../models/AuditLog.js';
 import { HttpError } from '../utils/http.js';
 import { certificateSummary } from '../zatca/expiry.js';
+import { renewCertificate } from '../zatca/renewal.js';
 import { begin, completeProduction, publicStatus, restart, runTests, submitOtp } from '../zatca/onboarding.js';
 
 // The ZATCA Phase 2 setup, for the company's owner only. The company is always the signed-in user's own, never one
@@ -44,6 +45,13 @@ export function zatcaController(deps = {}) {
     finish: async (req, res) => {
       const c = await company(req);
       await completeProduction(c, ctx(req));
+      res.json(await publicStatus(await company(req), deps));
+    },
+
+    // renewal of the certificate: a new one-time code from ZATCA's portal
+    renew: async (req, res) => {
+      const c = await company(req);
+      await renewCertificate(c, req.body?.otp, ctx(req));
       res.json(await publicStatus(await company(req), deps));
     },
 

@@ -43,6 +43,19 @@ const schema = new mongoose.Schema(
     productionRequestId: { type: String },
 
     tests: { type: [testSchema], default: [] },
+
+    // Renewal of the certificate. The new key and certificate are kept off to the side until ZATCA has issued the new
+    // certificate and it is checked; only then does everything switch at once, so the company signs with the current
+    // certificate right up to that moment. (lockedAt stops two renewals running together.)
+    renewal: {
+      type: {
+        lockedAt: { type: Date },
+        lastRenewedAt: { type: Date },
+        lastError: { type: { step: String, code: String, message: String, at: Date }, default: undefined, _id: false },
+      },
+      default: undefined,
+      _id: false,
+    },
     lastError: { type: { step: Number, code: String, message: String, at: Date }, default: undefined, _id: false },
   },
   { timestamps: true }

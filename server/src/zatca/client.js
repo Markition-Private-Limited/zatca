@@ -38,11 +38,11 @@ function reasons(body) {
 }
 
 export function createZatcaClient({ baseUrl = process.env.ZATCA_SANDBOX_URL || SANDBOX_BASE_URL, fetchImpl = fetch } = {}) {
-  async function post(path, { headers = {}, body }) {
+  async function send(method, path, { headers = {}, body }) {
     let res;
     try {
       res = await fetchImpl(`${baseUrl}${path}`, {
-        method: 'POST',
+        method,
         headers: { 'Content-Type': 'application/json', 'Accept-Version': 'V2', 'Accept-Language': 'en', ...headers },
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -56,6 +56,7 @@ export function createZatcaClient({ baseUrl = process.env.ZATCA_SANDBOX_URL || S
     if (res.status >= 500) throw new ZatcaApiError('unavailable', 'ZATCA could not process the request just now.');
     return { status: res.status, ok: res.ok, json, text };
   }
+  const post = (path, o) => send('POST', path, o);
 
   function certificateAnswer(r) {
     if (!r.ok || !r.json?.binarySecurityToken || !r.json?.secret) {
@@ -134,6 +135,37 @@ export function createZatcaClient({ baseUrl = process.env.ZATCA_SANDBOX_URL || S
       if (r.status === 401 || r.status === 403) return { ...base, outcome: 'credentials' };
       if (r.status === 406) return { ...base, outcome: 'retry', note: 'ZATCA does not accept this version header.' };
       return { ...base, outcome: 'rejected' };
+    },
+
+    // Renewal (renewal.pdf, "Production CSID (Renewal) API"):
+    //   PATCH {base}/production/csids   headers: OTP, Accept-Version: V2, Accept-Language, Authorization (Basic)   body {csr}
+    //   200 -> the new certificate and secret;  428 -> NOT_COMPLIANT: a compliance certificate and secret come back (the
+    //   compliance tests are needed);  400 bad code or request;  401 bad credentials;  406 wrong version.
+    // The PDF lists no Authorization header; the real sandbox answers 401 without one and 200 with the CURRENT production
+    // certificate and its secret as Basic credentials (checked with scripts/live/renew-probe.mjs). The sandbox issues
+    // the certificate at once and never answers 428, so what follows a 428 is UNCONFIRMED until simulation (see renewal.js).
+    async renewProductionCsid({ csrPem, otp, certificate, secret }) {
+      const r = await send('PATCH', '/production/csids', {
+        headers: { OTP: String(otp), Authorization: basic(certificate, secret) },
+        body: { csr: b64(csrPem) },
+      });
+      if (r.status === 428) {
+        const j = r.json?.value || r.json || {};
+        if (!j.binarySecurityToken || !j.secret) throw new ZatcaApiError('rejected', 'ZATCA asked for compliance checks but sent no certificate to run them with.');
+        return {
+          kind: 'not_compliant',
+          complianceCertificate: fromB64(j.binarySecurityToken),
+          complianceSecret: String(j.secret),
+          requestId: j.requestID ? String(j.requestID) : '',
+        };
+      }
+      if (r.status === 401 || r.status === 403) throw new ZatcaApiError('credentials', reasons(r.json).join(' ') || 'ZATCA did not accept the current certificate.');
+      if (!r.ok) {
+        const first = (r.json?.errors || [])[0] || {};
+        if (/expire/i.test(first.message || '')) throw new ZatcaApiError('expired_otp', first.message);
+        if (first.code === 'Invalid-OTP' || first.code === 'Missing-OTP') throw new ZatcaApiError('wrong_otp', first.message);
+      }
+      return { kind: 'issued', ...certificateAnswer(r) };
     },
 
     async requestProductionCsid({ certificate, secret, requestId }) {

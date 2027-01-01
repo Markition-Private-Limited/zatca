@@ -31,6 +31,8 @@ export function setCertificateExpiry(companyId, date) {
   if (Number.isNaN(d.getTime())) throw new Error('Give a valid date.');
   expiryOverrides.set(String(companyId), d);
 }
+// a renewal gives the company a new certificate, so a pretend date for the old one is forgotten (nothing to refuse: it only clears memory)
+export const forgetCertificateExpiry = (companyId) => void expiryOverrides.delete(String(companyId));
 export const certificateExpiryOverride = (companyId) => (deployed() ? null : expiryOverrides.get(String(companyId)) || null);
 
 export function resetSwitches() {
