@@ -1,7 +1,6 @@
 import crypto from 'node:crypto';
-import { ZatcaOnboarding } from './models/ZatcaOnboarding.js';
-import { pemFromBase64 } from './zatca/x509.js';
 import { runZatcaJob } from './zatca/submission.js';
+import { certificateReminders, sendQueuedEmails } from './zatca/certReminders.js';
 
 // Background work: ONE job. It runs from outside the app, never from timers inside it (a serverless function is not
 // running between requests): cron-job.org calls GET /api/cron/zatca every 5 minutes, and Vercel's own daily cron calls
@@ -23,34 +22,17 @@ export function requireCron(req, res, next) {
   return next();
 }
 
-const DAY = 24 * 60 * 60 * 1000;
-
-// Certificates that expire within 30 days (or already have): one line per company in the log, no secrets.
-export async function certificateReminders(now = new Date()) {
-  const list = await ZatcaOnboarding.find({ status: 'connected' }).select('companyId productionCertificate complianceCertificate environment');
-  const soon = [];
-  for (const ob of list) {
-    const cert = ob.complianceCertificate || ob.productionCertificate;
-    if (!cert) continue;
-    try {
-      const x = new crypto.X509Certificate(pemFromBase64(cert));
-      const left = Math.floor((new Date(x.validTo).getTime() - now.getTime()) / DAY);
-      if (left <= 30) soon.push({ companyId: String(ob.companyId), daysLeft: left });
-    } catch {
-      // a certificate that can't be read is skipped here
-    }
-  }
-  for (const s of soon) console.warn(`[REMINDER] ZATCA certificate for company ${s.companyId}: ${s.daysLeft} days left`);
-  return { checked: list.length, expiringSoon: soon.length };
-}
+export { certificateReminders };
 
 // The one job: send what is waiting (in order, with the retry rules), raise the 12-hour alerts, remind about certificates.
 // A run that finds another one still going exits at once. It stops sending before the function's time limit.
 export async function runJob() {
   const started = Date.now();
   const sending = await runZatcaJob();
+  // certificate reminders (once per person and milestone), then the email queue (which waits while email is off)
   const certificates = sending.skipped ? undefined : await certificateReminders();
-  const result = { ok: true, ms: Date.now() - started, sending, ...(certificates ? { certificates } : {}) };
+  const emails = sending.skipped ? undefined : await sendQueuedEmails();
+  const result = { ok: true, ms: Date.now() - started, sending, ...(certificates ? { certificates } : {}), ...(emails ? { emails } : {}) };
   console.log('[CRON] done', JSON.stringify(result));
   return result;
 }

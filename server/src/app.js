@@ -14,6 +14,7 @@ import itemRoutes from './routes/itemRoutes.js';
 import vatRoutes from './routes/vatRoutes.js';
 import reportRoutes from './routes/reportRoutes.js';
 import { zatcaRoutes } from './routes/zatcaRoutes.js';
+import notificationRoutes from './routes/notificationRoutes.js';
 import { publicPdf } from './controllers/invoiceController.js';
 import { wrap } from './utils/http.js';
 import { devRoutes } from './dev/devMode.js';
@@ -50,6 +51,7 @@ export function createApp({ zatca = {} } = {}) {
   app.use('/api/vat', vatRoutes);
   app.use('/api/reports', reportRoutes);
   app.use('/api/zatca', zatcaRoutes(zatca));
+  app.use('/api/notifications', notificationRoutes);
   app.use('/api/cron', cronRoutes());
   // the one route without sign-in: a share link shows its own document and nothing else
   app.get('/api/public/invoices/:token/pdf', wrap(publicPdf));

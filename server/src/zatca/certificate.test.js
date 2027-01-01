@@ -181,4 +181,67 @@ describe('ZATCA certificate expiry, reminders and renewal', { skip }, () => {
     }
     assert.equal((await issue(A.owner)).status, 201, 'issuing works again once the date is normal');
   });
+
+  it('reminds the owner at 30, 14 and 3 days and on the day, each once, and queues the same as emails', async () => {
+    const { certificateReminders, sendQueuedEmails } = await import('./certReminders.js');
+    const { Notification, EmailOutbox } = await import('../models/Notification.js');
+    const B = await connectedCompany('b');
+    dev.setCertificateExpiry(B.companyId, new Date(Date.now() + 200 * DAY)); // far away: nothing to remind
+    const run = () => certificateReminders();
+    const at = (days) => dev.setCertificateExpiry(A.companyId, new Date(Date.now() + days * DAY));
+    const count = () => Notification.countDocuments({ userId: A.owner._id });
+    try {
+      at(31); await run();
+      assert.equal(await count(), 0, 'nothing at 31 days');
+      at(30); await run(); await run(); // the job runs again and again
+      assert.equal(await count(), 1, 'the 30-day reminder, once');
+      at(29.5); await run();
+      assert.equal(await count(), 1, 'still the same milestone: no second one');
+      at(14); await run(); await run();
+      assert.equal(await count(), 2);
+      at(3); await run(); await run();
+      assert.equal(await count(), 3);
+      at(-0.001); await run(); await run();
+      assert.equal(await count(), 4, 'the day it expires (and after)');
+      at(-5); await run();
+      assert.equal(await count(), 4, 'days later: no repeat');
+      const titles = (await Notification.find({ userId: A.owner._id }).sort({ createdAt: 1 })).map((n) => n.titleEn);
+      assert.deepEqual(titles, ['Your ZATCA certificate expires in 30 days', 'Your ZATCA certificate expires in 14 days', 'Your ZATCA certificate expires in 3 days', 'Your ZATCA certificate has expired']);
+      assert.equal(await Notification.countDocuments({ userId: B.owner._id }), 0, 'another company is not reminded');
+      assert.equal(await EmailOutbox.countDocuments({ userId: A.owner._id, status: 'queued' }), 4, 'the same four are queued as emails');
+      assert.equal(await Notification.countDocuments({ userId: A.owner._id, key: /^zatca-cert:/ }), 4);
+    } finally {
+      dev.setCertificateExpiry(A.companyId, null);
+    }
+    // email is off: nothing goes out, the queue waits
+    delete process.env.EMAIL_ENABLED;
+    const off = await sendQueuedEmails({ send: async () => assert.fail('no email may be sent while email is off') });
+    assert.equal(off.enabled, false);
+    assert.ok(off.waiting >= 4);
+    // switched on: they go out once
+    process.env.EMAIL_ENABLED = 'true';
+    try {
+      const sentTo = [];
+      const on = await sendQueuedEmails({ send: async (m) => sentTo.push(m.subject) });
+      assert.ok(on.sent >= 4 && sentTo.includes('Your ZATCA certificate expires in 14 days'));
+      assert.equal((await sendQueuedEmails({ send: async () => assert.fail('already sent') })).sent, 0);
+    } finally {
+      delete process.env.EMAIL_ENABLED;
+    }
+  });
+
+  it('shows the owner the reminders in the bell, and only their own', async () => {
+    const mine = await call('GET', '/api/notifications', A.owner);
+    assert.equal(mine.status, 200);
+    assert.equal(mine.body.unread, 4);
+    assert.equal(mine.body.notifications.length, 4);
+    assert.match(mine.body.notifications[0].bodyAr, /\S/);
+    const other = await connectedCompany('c');
+    assert.equal((await call('GET', '/api/notifications', other)).body.notifications.length, 0);
+    assert.equal((await call('POST', '/api/notifications/read', other, {})).status, 200);
+    assert.equal((await call('GET', '/api/notifications', A.owner)).body.unread, 4, 'someone else reading does not mark mine');
+    await call('POST', '/api/notifications/read', A.owner, {});
+    assert.equal((await call('GET', '/api/notifications', A.owner)).body.unread, 0);
+    assert.equal((await call('GET', '/api/notifications', null)).status, 401);
+  });
 });
