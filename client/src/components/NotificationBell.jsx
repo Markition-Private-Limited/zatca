@@ -3,15 +3,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client.js';
-import { useLang } from '../context/LanguageContext.jsx';
-import { Bi } from './Bilingual.jsx';
+import { Bi, BiLines } from './Bilingual.jsx';
 import { IconBell } from './icons.jsx';
 
 const EVENT = 'zatca-certificate-changed';
 
 export default function NotificationBell() {
   const navigate = useNavigate();
-  const { lang } = useLang();
   const [data, setData] = useState({ unread: 0, notifications: [] });
   const [open, setOpen] = useState(false);
   const box = useRef(null);
@@ -44,8 +42,6 @@ export default function NotificationBell() {
     load();
     if (n.link) navigate(n.link);
   };
-  const ar = lang === 'ar';
-  const both = lang === 'both';
 
   return (
     <div className="bell-wrap" ref={box}>
@@ -66,11 +62,9 @@ export default function NotificationBell() {
               {data.notifications.map((n) => (
                 <li key={n.id}>
                   <button type="button" className={`bell-item ${n.level} ${n.read ? 'read' : ''}`} onClick={() => go(n)}>
-                    <strong>{ar ? n.titleAr || n.titleEn : n.titleEn}</strong>
-                    {both && n.titleAr && <strong className="ar" dir="rtl">{n.titleAr}</strong>}
-                    <span>{ar ? n.bodyAr || n.bodyEn : n.bodyEn}</span>
-                    {both && n.bodyAr && <span className="ar" dir="rtl">{n.bodyAr}</span>}
-                    <small className="muted">{new Date(n.createdAt).toLocaleString('en-GB', { timeZone: 'Asia/Riyadh', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })}</small>
+                    <strong><BiLines en={n.titleEn} ar={n.titleAr || n.titleEn} /></strong>
+                    <span><BiLines en={n.bodyEn} ar={n.bodyAr || n.bodyEn} /></span>
+                    <small className="muted" dir="ltr">{new Date(n.createdAt).toLocaleString('en-GB', { timeZone: 'Asia/Riyadh', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })}</small>
                   </button>
                 </li>
               ))}

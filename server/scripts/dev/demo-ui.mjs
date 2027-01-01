@@ -4,6 +4,8 @@
 //   node scripts/dev/demo-ui.mjs      (prints the address, the e-mail and the password; stops with Ctrl+C)
 import { startLive, line } from '../live/harness.mjs';
 
+process.env.DEV_MODE = 'true'; // lets the screenshot script use the local testing tools (pretend expiry date) on this throw-away server
+
 let mode = 'ok';
 const msg = (code, message, type = 'WARNING', category = 'KSA') => ({ code, category, message, type });
 const answers = {

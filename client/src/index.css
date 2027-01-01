@@ -1793,3 +1793,10 @@ html[dir='rtl'] .zact-chev { transform: scaleX(-1); }
 .bell-item small { font-size: 12px; }
 .bell-empty { padding: 16px 14px; margin: 0; }
 .link-button { border: 0; background: none; padding: 0; color: var(--purple); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: underline; }
+.bell-wrap .bell-btn, .bell-wrap .bell-btn:focus, .bell-wrap .bell-btn:active { background: transparent; color: var(--text-muted); box-shadow: none; }
+.bell-wrap .bell-btn:hover, .bell-wrap .bell-btn[aria-expanded="true"] { background: #efedf7; color: var(--text); }
+.bell-wrap .bell-btn:focus-visible { outline: 2px solid var(--purple); outline-offset: 1px; }
+.bell-wrap .bell-item { height: auto; min-height: 0; line-height: 1.5; gap: 6px; }
+.bell-wrap .bell-item > * { display: block; width: 100%; }
+.bell-wrap .bell-item .bi-lines .ar { margin-top: 2px; }
+.topbar .bell-menu .ar { line-height: 1.6; font-size: inherit; display: block; }
