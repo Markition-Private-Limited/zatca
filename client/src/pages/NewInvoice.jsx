@@ -458,6 +458,9 @@ function InvoiceForm({ existing, correction }) {
             <div className="error" role="alert">
               <Message text={failure.message} />
               {failure.code === 'PROFILE_INCOMPLETE' && user.role === 'owner' && <> <Link to="/company-setup"><Bi en="Complete the company profile" ar="أكمل ملف الشركة" /></Link></>}
+              {failure.code === 'CERTIFICATE_EXPIRED' && (user.role === 'owner'
+                ? <> <Link to="/zatca-settings?renew=1" className="button-link"><Bi en="Renew now" ar="جدّد الآن" /></Link></>
+                : <div className="muted"><Bi en="Ask your workspace owner to renew the certificate." ar="اطلب من مالك مساحة العمل تجديد الشهادة." /></div>)}
             </div>
           )}
           <div className="inv-actions">

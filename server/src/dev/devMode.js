@@ -18,6 +18,8 @@ import { COOKIE_OPTIONS, userPublicShape } from '../controllers/authController.j
 import { wrap } from '../utils/http.js';
 import * as zatcaSwitches from '../zatca/devSwitches.js';
 import { runZatcaJob } from '../zatca/submission.js';
+import { certificateReminders } from '../zatca/certReminders.js';
+import { DAY_MS, certificateSummary } from '../zatca/expiry.js';
 
 const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
@@ -150,6 +152,25 @@ export function devRoutes() {
   });
   router.post('/zatca/reset-switches', (req, res) => { zatcaSwitches.resetSwitches(); res.json(zatcaSwitches.switchState()); });
   router.post('/zatca/run-now', wrap(async (req, res) => res.json(await runZatcaJob())));
+
+  // Pretend a company's signing certificate ends on another date, to try the reminders, the banner and the expired block.
+  //   body: { days: 14 } (from now, may be negative) or { date: "2031-12-31T00:00:00Z" } or { clear: true }; companyId (default: the test company)
+  // It is held in memory only: nothing stored is changed, and a restart forgets it. Refused unless this is local development.
+  router.post('/zatca/certificate-expiry', wrap(async (req, res) => {
+    const company = req.body?.companyId ? { _id: req.body.companyId } : await Company.findOne({ isTestCompany: true }).select('_id');
+    if (!company) return res.status(404).json({ error: 'No company found.' });
+    try {
+      if (req.body?.clear === true) zatcaSwitches.setCertificateExpiry(company._id, null);
+      else if (Number.isFinite(Number(req.body?.days)) && req.body?.days !== null && req.body?.days !== '') zatcaSwitches.setCertificateExpiry(company._id, new Date(Date.now() + Number(req.body.days) * DAY_MS));
+      else if (req.body?.date) zatcaSwitches.setCertificateExpiry(company._id, req.body.date);
+      else return res.status(400).json({ error: 'Give days, date or clear.' });
+    } catch (err) {
+      return res.status(400).json({ error: err.message });
+    }
+    return res.json({ companyId: String(company._id), certificate: await certificateSummary(company._id) });
+  }));
+  // run the reminder check now (the cron job does this every few minutes)
+  router.post('/zatca/run-reminders', wrap(async (req, res) => res.json(await certificateReminders())));
 
   router.post('/reset', wrap(async (req, res) => {
     const { company, users } = await resetDevWorkspace();

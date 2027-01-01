@@ -8,6 +8,7 @@ import { api } from '../api/client.js';
 import { useLoad } from '../data/useLoad.js';
 import { Bi, BiLines, Message, PageTitle } from '../components/Bilingual.jsx';
 import { ErrorState, FieldError, LoadingState } from '../components/RecordStates.jsx';
+import CertificateCard from '../components/CertificateCard.jsx';
 
 const FATOORA_PORTAL = 'https://fatoora.zatca.gov.sa/';
 
@@ -233,7 +234,7 @@ export function StatsCard({ stats }) {
 }
 
 export default function ZatcaSettings() {
-  const { user } = useAuth();
+  const { user, refresh } = useAuth();
   const canManage = user.role === 'owner';
   const load = useLoad(() => (canManage ? api.zatcaStatus() : Promise.resolve(null)), [canManage]);
   const s = load.data;
@@ -279,6 +280,8 @@ export default function ZatcaSettings() {
           </div>
 
           <SandboxVat s={s} />
+
+          {connected && s.certificate && <CertificateCard s={s} canManage={canManage} reload={() => load.reload(true)} refresh={refresh} openRenew={new URLSearchParams(window.location.search).get('renew') === '1'} />}
 
           {connected && s.stats && <StatsCard stats={s.stats} />}
 

@@ -9,6 +9,7 @@ import { useLoad } from '../data/useLoad.js';
 import { api } from '../api/client.js';
 import { riyadhDate } from '../data/invoiceFormat.js';
 import { Bi, BiLines } from './Bilingual.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
 
 const RESULT = {
   accepted: { en: 'Accepted', ar: 'مقبول' },
@@ -55,6 +56,8 @@ export function ZatcaMessages({ items }) {
 }
 
 export function ZatcaStatusCard({ inv, canCorrect, onCorrect }) {
+  const { user } = useAuth();
+  const isOwner = user?.role === 'owner';
   const z = inv.zatca;
   if (!z || inv.status !== 'issued') return null;
   const st = STATUS[z.status] || STATUS.pending;
@@ -121,6 +124,14 @@ export function ZatcaStatusCard({ inv, canCorrect, onCorrect }) {
       )}
 
       {real.length > 0 && <ZatcaMessages items={real} />}
+      {real.some((m) => m.id === 'cert-expired') && (
+        <p className="zst-line zst-correct">
+          {isOwner
+            ? <Link to="/zatca-settings?renew=1" className="button-link"><Bi en="Renew now" ar="جدّد الآن" /></Link>
+            : <span className="muted"><Bi en="Ask your workspace owner to renew the certificate." ar="اطلب من مالك مساحة العمل تجديد الشهادة." /></span>}{' '}
+          <span className="muted"><Bi en="After renewing, create a corrected document." ar="بعد التجديد، أنشئ مستندًا مصححًا." /></span>
+        </p>
+      )}
 
       {notes.length > 0 && (
         <details className="zst-notes">

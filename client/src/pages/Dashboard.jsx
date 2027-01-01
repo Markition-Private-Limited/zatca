@@ -11,6 +11,7 @@ import { Bi, BiLines, Name, PageTitle } from '../components/Bilingual.jsx';
 import Dropdown from '../components/Dropdown.jsx';
 import SalesVatChart from '../components/SalesVatChart.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
+import { daysLeftText, saudiDateTime } from '../components/certificate.js';
 import { ErrorState, LoadingState } from '../components/RecordStates.jsx';
 import { IconArrowRight, IconCalendar, IconDocument, IconPercent, IconPlus, IconShield, IconTrend, IconUsers, IconWallet } from '../components/icons.jsx';
 
@@ -154,6 +155,16 @@ export default function Dashboard() {
                       en={d.zatca.stats?.lastSubmittedAt ? `Last successful submission: ${new Date(d.zatca.stats.lastSubmittedAt).toLocaleString('en-GB', { timeZone: 'Asia/Riyadh', hour12: false })}` : 'Nothing has been sent to ZATCA yet.'}
                       ar={d.zatca.stats?.lastSubmittedAt ? `آخر إرسال ناجح: ${new Date(d.zatca.stats.lastSubmittedAt).toLocaleString('en-GB', { timeZone: 'Asia/Riyadh', hour12: false })}` : 'لم يُرسل شيء إلى الهيئة بعد.'}
                     />
+                    {d.zatca.certificate?.expiresAt && (() => {
+                      const left = daysLeftText(d.zatca.certificate);
+                      return (
+                        <span className={`zatca-cert ${left.tone}`}>
+                          <span><Bi en="Signing certificate ends" ar="تنتهي شهادة التوقيع في" /> <b dir="ltr">{saudiDateTime(d.zatca.certificate.expiresAt)}</b></span>
+                          <b className="zatca-cert-left"><Bi en={left.en} ar={left.ar} /></b>
+                          {left.tone !== 'ok' && user.role === 'owner' && <Link to="/zatca-settings?renew=1" className="zatca-cert-renew"><Bi en="Renew now" ar="جدّد الآن" /></Link>}
+                        </span>
+                      );
+                    })()}
                     <span className="zatca-card-grid">
                       <Link className={`zatca-stat ${d.zatca.stats?.pending ? 'is-wait' : ''}`} to="/invoices?status=pending"><strong>{d.zatca.stats?.pending ?? 0}</strong><Bi en="Pending" ar="قيد الانتظار" /></Link>
                       <Link className={`zatca-stat ${d.zatca.stats?.rejected ? 'is-bad' : ''}`} to="/invoices?status=rejected"><strong>{d.zatca.stats?.rejected ?? 0}</strong><Bi en="Rejected" ar="مرفوضة" /></Link>

@@ -401,4 +401,29 @@ describe('ZATCA certificate expiry, reminders and renewal', { skip }, () => {
     assert.equal(after.status, 201, JSON.stringify(after.body));
     assert.notEqual((await call('GET', '/api/zatca/certificate', A.owner)).body.certificate.state, 'expired');
   });
+
+  it('the testing tool sets a pretend expiry date in local development only, and saves nothing', async () => {
+    const dev2 = (path, body) => fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(async (r) => ({ status: r.status, body: await r.json().catch(() => null) }));
+    const snapshot = JSON.stringify(await M.ZatcaOnboarding.find().lean());
+    delete process.env.DEV_MODE;
+    assert.equal((await dev2('/api/dev/zatca/certificate-expiry', { companyId: A.companyId, days: 3 })).status, 403, 'refused when development mode is off');
+    process.env.DEV_MODE = 'true';
+    try {
+      const r = await dev2('/api/dev/zatca/certificate-expiry', { companyId: A.companyId, days: 3 });
+      assert.equal(r.status, 200, JSON.stringify(r.body));
+      assert.equal(r.body.certificate.daysLeft, 3);
+      assert.equal((await call('GET', '/api/zatca/certificate', A.owner)).body.certificate.daysLeft, 3);
+      assert.equal(JSON.stringify(await M.ZatcaOnboarding.find().lean()), snapshot, 'nothing stored was changed');
+      assert.equal((await dev2('/api/dev/zatca/certificate-expiry', { companyId: A.companyId, clear: true })).status, 200);
+      assert.equal((await dev2('/api/dev/zatca/certificate-expiry', { companyId: A.companyId })).status, 400);
+      process.env.STAGING = 'true';
+      const deployed = await dev2('/api/dev/zatca/certificate-expiry', { companyId: A.companyId, days: 3 });
+      assert.equal(deployed.status, 400, 'refused on a deployed server');
+      assert.match(deployed.body.error, /not available on a deployed server/);
+    } finally {
+      delete process.env.STAGING;
+      delete process.env.DEV_MODE;
+      dev.resetSwitches();
+    }
+  });
 });

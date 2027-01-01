@@ -68,6 +68,10 @@ export const api = {
   zatcaTests: () => request('/zatca/phase2/tests', { method: 'POST' }),
   zatcaFinish: () => request('/zatca/phase2/finish', { method: 'POST' }),
   zatcaRestart: () => request('/zatca/phase2/restart', { method: 'POST' }),
+  zatcaRenew: (otp) => request('/zatca/phase2/renew', { method: 'POST', body: { otp } }),
+  zatcaCertificate: () => request('/zatca/certificate'),
+  notifications: () => request('/notifications'),
+  notificationsRead: (ids) => request('/notifications/read', { method: 'POST', body: ids ? { ids } : {} }),
 
   getCompany: () => request('/company'),
   updateCompany: (body) => request('/company', { method: 'PUT', body }),

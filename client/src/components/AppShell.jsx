@@ -8,6 +8,7 @@ import { cascadeIn, moveHighlight } from '../pageMotion.js';
 import { Bi, BiLines, ROLE_LABELS } from './Bilingual.jsx';
 import LanguagePicker from './LanguagePicker.jsx';
 import ZatcaBanner from './ZatcaBanner.jsx';
+import NotificationBell from './NotificationBell.jsx';
 import {
   IconDashboard,
   IconInvoices,
@@ -191,10 +192,7 @@ export default function AppShell({ children, en, ar }) {
           <span className="badge">
             {user.company?.isTrialActive ? <Bi en="Trial active" ar="الفترة التجريبية سارية" /> : <Bi en="Trial ended" ar="انتهت الفترة التجريبية" />}
           </span>
-          <span className="bell-icon">
-            <IconBell />
-            <span className="bell-dot" />
-          </span>
+          <NotificationBell />
         </div>
         <ZatcaBanner />
         {children}

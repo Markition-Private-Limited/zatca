@@ -516,6 +516,7 @@ function NoteModal({ inv, docType, rate, prefill, onClose, onDone }) {
   const [internalNote, setInternalNote] = useState('');
   const [errors, setErrors] = useState({});
   const [failure, setFailure] = useState('');
+  const [failureCode, setFailureCode] = useState('');
   const [busy, setBusy] = useState(false);
 
   const totals = previewTotals(lines, rate);
@@ -538,6 +539,7 @@ function NoteModal({ inv, docType, rate, prefill, onClose, onDone }) {
       setBusy(false);
       setErrors(err.data?.fields || {});
       setFailure(err.data?.fields ? '' : err.message);
+      setFailureCode(err.data?.code || '');
     }
   };
 
@@ -666,7 +668,12 @@ function NoteModal({ inv, docType, rate, prefill, onClose, onDone }) {
       )}
 
       <p className="note-total"><Bi en={`Note total (incl. VAT): ${sar(totals.total)}`} ar={`إجمالي الإشعار (شامل الضريبة): ${sar(totals.total)}`} /></p>
-      {failure && <div className="error" role="alert"><Message text={failure} /></div>}
+      {failure && (
+        <div className="error" role="alert">
+          <Message text={failure} />
+          {failureCode === 'CERTIFICATE_EXPIRED' && <> <Link to="/zatca-settings?renew=1" className="button-link"><Bi en="Renew now" ar="جدّد الآن" /></Link></>}
+        </div>
+      )}
       <div className="modal-actions">
         <button type="button" disabled={busy} onClick={onClose}><Bi en="Cancel" ar="إلغاء" /></button>
         <button type="button" className="primary" disabled={busy || !reasonCode || lines.length === 0} onClick={submit}>
