@@ -1,10 +1,14 @@
-// What ZATCA has said about one Phase 2 document: where it stands, why it was rejected (in plain words, with the
-// field to fix), any warnings, and (for the owner) every exchange with ZATCA.
+// What ZATCA has said about one Phase 2 document.
+//   ZatcaStatusCard: ONE card at the top of the invoice page: the status in plain words, when, a one-line summary,
+//   and every warning or error listed once (plain explanation first, ZATCA's own words in small text under it).
+//   Notes that only come from ZATCA's test environment sit in a collapsed "Sandbox notes" line.
+//   ZatcaActivity: at the bottom of the page, for the owner: every exchange with ZATCA, one row each.
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useLoad } from '../data/useLoad.js';
 import { api } from '../api/client.js';
 import { riyadhDate } from '../data/invoiceFormat.js';
 import { Bi, BiLines } from './Bilingual.jsx';
-import { Link } from 'react-router-dom';
 
 const RESULT = {
   accepted: { en: 'Accepted', ar: 'مقبول' },
@@ -15,135 +19,207 @@ const RESULT = {
   use_reporting: { en: 'Clearance is off, sent through reporting', ar: 'التصريح متوقف، أُرسل عبر الإبلاغ' },
   simulated_down: { en: 'Test: ZATCA pretended unreachable', ar: 'اختبار: تم افتراض تعذر الوصول إلى الهيئة' },
 };
-const CHANNEL = { clearance: { en: 'Clearance', ar: 'التصريح' }, reporting: { en: 'Reporting', ar: 'الإبلاغ' } };
 
-export function ZatcaMessages({ items }) {
-  if (!items?.length) return null;
+const STATUS = {
+  reported: { key: 'ok', en: 'Reported', ar: 'تم الإبلاغ' },
+  cleared: { key: 'ok', en: 'Cleared', ar: 'تم التصريح' },
+  pending: { key: 'wait', en: 'Pending', ar: 'قيد الانتظار' },
+  rejected: { key: 'bad', en: 'Rejected', ar: 'مرفوضة' },
+};
+
+// ZATCA's notes that only come from its test environment (the sandbox): the server marks them (older records by their id)
+const isSandboxNote = (m) => m.sandbox === true || m.id === 'cert-issuer-warning' || m.id === 'signing-cert-warning';
+
+// counts, in both languages
+const warningsText = (n) => ({ en: n === 1 ? '1 warning' : `${n} warnings`, ar: n === 1 ? 'تحذير واحد' : n === 2 ? 'تحذيرين' : n <= 10 ? `${n} تحذيرات` : `${n} تحذيرًا` });
+const errorsText = (n) => ({ en: n === 1 ? '1 error' : `${n} errors`, ar: n === 1 ? 'خطأ واحد' : n === 2 ? 'خطأين' : n <= 10 ? `${n} أخطاء` : `${n} خطأً` });
+
+// one message: the plain explanation, what to do, and ZATCA's own words in small text
+function Message({ m }) {
   return (
-    <ul className="zatca-messages">
-      {items.map((m, i) => (
-        <li key={i} className={m.type === 'WARNING' ? 'is-warning' : m.who === 'info' ? 'is-info' : 'is-error'}>
-          <BiLines en={m.en} ar={m.ar} />
-          {m.fieldEn && <p className="zatca-fix"><b><Bi en="What to do:" ar="المطلوب:" /></b> <BiLines en={m.fieldEn} ar={m.fieldAr} /></p>}
-          {m.original && (
-            <p className="zatca-original muted">
-              <Bi en="ZATCA said:" ar="رسالة الهيئة:" /> <bdi dir="ltr">{m.code ? `${m.code} · ` : ''}{m.original}</bdi>
-            </p>
-          )}
-        </li>
-      ))}
-    </ul>
+    <li className={m.type === 'WARNING' ? 'is-warning' : m.who === 'info' ? 'is-info' : 'is-error'}>
+      <div className="zst-msg-main"><BiLines en={m.en} ar={m.ar} /></div>
+      {m.fieldEn && <p className="zst-fix"><b><Bi en="What to do:" ar="المطلوب:" /></b> <BiLines en={m.fieldEn} ar={m.fieldAr} /></p>}
+      {m.original && (
+        <p className="zst-original">
+          <Bi en="ZATCA said:" ar="رسالة الهيئة:" /> <bdi dir="ltr">{m.code ? `${m.code} · ` : ''}{m.original}</bdi>
+        </p>
+      )}
+    </li>
   );
 }
 
-function Activity({ inv }) {
-  const load = useLoad(() => api.getZatcaActivity(inv.id), [inv.id, inv.zatca.status, inv.zatca.attempts]);
+export function ZatcaMessages({ items }) {
+  if (!items?.length) return null;
+  return <ul className="zst-messages">{items.map((m, i) => <Message key={i} m={m} />)}</ul>;
+}
+
+export function ZatcaStatusCard({ inv, canCorrect, onCorrect }) {
+  const z = inv.zatca;
+  if (!z || inv.status !== 'issued') return null;
+  const st = STATUS[z.status] || STATUS.pending;
+  const clearance = z.channel === 'clearance';
+  const done = z.status === 'reported' || z.status === 'cleared';
+  const next = z.nextAttemptAt ? riyadhDate(z.nextAttemptAt, true) : '';
+
+  const all = done ? z.warnings || [] : z.status === 'rejected' ? [...(z.errors || []), ...(z.warnings || [])] : [];
+  const notes = all.filter(isSandboxNote);
+  const real = all.filter((m) => !isSandboxNote(m));
+
+  // when it happened
+  const whenAt = done ? z.submittedAt : z.lastAttemptAt || z.signedAt;
+  const whenLabel = done
+    ? z.status === 'cleared' ? { en: 'Cleared', ar: 'تم التصريح' } : { en: 'Reported', ar: 'تم الإبلاغ' }
+    : z.status === 'rejected' ? { en: 'Rejected', ar: 'رُفضت' }
+    : z.lastAttemptAt ? { en: 'Last tried', ar: 'آخر محاولة' } : { en: 'Issued', ar: 'صدرت' };
+
+  // the one-line summary
+  let summary;
+  if (done) {
+    const w = warningsText(real.length);
+    const base = z.status === 'cleared' ? { en: 'Accepted and stamped by ZATCA', ar: 'مقبولة ومختومة من الهيئة' } : { en: 'Accepted by ZATCA', ar: 'مقبولة من الهيئة' };
+    summary = real.length ? { en: `${base.en} with ${w.en}`, ar: `${base.ar} مع ${w.ar}` } : base;
+  } else if (z.status === 'rejected') {
+    const e = errorsText(real.filter((m) => m.type !== 'WARNING').length || 1);
+    summary = { en: `Not accepted by ZATCA: ${e.en}`, ar: `لم تقبلها الهيئة: ${e.ar}` };
+  } else {
+    summary = clearance
+      ? { en: 'Waiting for ZATCA to clear it', ar: 'بانتظار تصريح الهيئة' }
+      : { en: 'Waiting to be reported to ZATCA (within 24 hours of issue)', ar: 'بانتظار الإبلاغ إلى الهيئة (خلال 24 ساعة من الإصدار)' };
+  }
+
   return (
-    <section className="card items-card zatca-activity" aria-label="ZATCA activity">
-      <h2><Bi en="ZATCA activity" ar="نشاط الهيئة" /></h2>
-      {load.status === 'loading' && <p className="muted"><Bi en="Loading…" ar="جارٍ التحميل…" /></p>}
-      {load.status === 'error' && <p className="muted"><Bi en="Could not load the activity." ar="تعذر تحميل النشاط." /></p>}
-      {load.status === 'ready' && load.data.exchanges.length === 0 && <p className="muted"><Bi en="Nothing has been sent to ZATCA yet." ar="لم يُرسل أي شيء إلى الهيئة بعد." /></p>}
-      {load.status === 'ready' && load.data.exchanges.length > 0 && (
-        <div className="items-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>#</th>
-                <th><Bi en="Sent" ar="أُرسل" /></th>
-                <th><Bi en="Answered" ar="وصل الرد" /></th>
-                <th><Bi en="Channel" ar="القناة" /></th>
-                <th className="num"><Bi en="Status code" ar="رمز الحالة" /></th>
-                <th><Bi en="Result" ar="النتيجة" /></th>
-                <th><Bi en="ZATCA’s messages" ar="رسائل الهيئة" /></th>
-              </tr>
-            </thead>
-            <tbody>
-              {load.data.exchanges.map((e) => (
-                <tr key={e.id}>
-                  <td className="muted">{e.attempt}</td>
-                  <td>{riyadhDate(e.requestAt, true)}</td>
-                  <td>{e.responseAt ? riyadhDate(e.responseAt, true) : '—'}</td>
-                  <td><Bi {...CHANNEL[e.channel]} /></td>
-                  <td className="num">{e.httpStatus || '—'}</td>
-                  <td><Bi {...(RESULT[e.result] || { en: e.result, ar: e.result })} />{e.note && <span className="sub">{e.note}</span>}</td>
-                  <td><ZatcaMessages items={e.messages} />{!e.messages.length && '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+    <section className={`card zst zst-${st.key}`} aria-label="ZATCA status" role={z.status === 'rejected' ? 'alert' : 'status'}>
+      <div className="zst-head">
+        <h2 className="zst-title"><Bi en="ZATCA" ar="هيئة الزكاة" /></h2>
+        <span className="zst-word"><Bi en={st.en} ar={st.ar} /></span>
+        {whenAt && <span className="zst-when"><Bi en={whenLabel.en} ar={whenLabel.ar} /> <bdi dir="ltr">{riyadhDate(whenAt, true)}</bdi></span>}
+      </div>
+      <p className="zst-summary"><BiLines en={summary.en} ar={summary.ar} /></p>
+
+      {z.status === 'pending' && (
+        <>
+          <p className="zst-line">
+            {clearance
+              ? <BiLines en="Download, print, email, link and WhatsApp sharing are switched off until ZATCA clears this invoice." ar="التنزيل والطباعة والبريد والرابط والواتساب متوقفة حتى تصرّح الهيئة بهذه الفاتورة." />
+              : <BiLines en="This invoice can be given to the customer now. It is reported to ZATCA in the background." ar="يمكن تسليم هذه الفاتورة للعميل الآن. يتم إبلاغ الهيئة بها في الخلفية." />}
+          </p>
+          {z.attempts > 0 && (
+            <p className="zst-line muted"><BiLines en={`ZATCA has not accepted it yet (tries so far: ${z.attempts}).${next ? ` Next try: ${next}.` : ''}`} ar={`لم تقبلها الهيئة بعد (المحاولات حتى الآن: ${z.attempts}).${next ? ` المحاولة التالية: ${next}.` : ''}`} /></p>
+          )}
+          {z.overdue && <p className="zst-line"><b><BiLines en="It is still not reported 12 hours after it was issued. Support has been told." ar="لا تزال غير مُبلَّغ عنها بعد 12 ساعة من إصدارها. تم إبلاغ الدعم." /></b></p>}
+        </>
+      )}
+      {z.status === 'cleared' && z.clearedCopyMissing && (
+        <p className="zst-line muted"><BiLines en="ZATCA already had this invoice, so it did not send its stamped copy back. The PDF uses our signed copy." ar="كانت الفاتورة لدى الهيئة مسبقًا، لذلك لم ترسل نسختها المختومة. يستخدم ملف PDF نسختنا الموقعة." /></p>
+      )}
+      {z.status === 'reported' && z.duplicateAccepted && (
+        <p className="zst-line muted"><BiLines en="ZATCA already had this document, so it was recorded as accepted." ar="كان المستند لدى الهيئة مسبقًا، لذلك سُجّل كمقبول." /></p>
+      )}
+      {z.status === 'rejected' && (
+        <p className="zst-line"><BiLines en="This document cannot be downloaded, printed, emailed or shared, and it cannot be changed or deleted. It stays in your records as rejected." ar="لا يمكن تنزيل هذا المستند أو طباعته أو إرساله بالبريد أو مشاركته، ولا يمكن تعديله أو حذفه. يبقى في سجلاتك كمرفوض." /></p>
+      )}
+
+      {real.length > 0 && <ZatcaMessages items={real} />}
+
+      {notes.length > 0 && (
+        <details className="zst-notes">
+          <summary><Bi en={`Sandbox notes (${notes.length})`} ar={`ملاحظات البيئة التجريبية (${notes.length})`} /></summary>
+          <p className="zst-line muted"><BiLines en="These come from ZATCA’s test environment. They are expected there and are not problems." ar="تأتي هذه الملاحظات من بيئة الهيئة التجريبية. هي متوقعة هناك وليست مشاكل." /></p>
+          <ZatcaMessages items={notes} />
+        </details>
+      )}
+
+      {z.status === 'rejected' && (
+        inv.correctedByNumber ? (
+          <p className="zst-line"><Bi en="Corrected by" ar="تم تصحيحه بالمستند" /> <Link to={`/invoices/${inv.correctedById}`}>{inv.correctedByNumber}</Link></p>
+        ) : (
+          canCorrect && (
+            <p className="zst-line zst-correct">
+              <button type="button" className="primary" onClick={onCorrect}>
+                <Bi en={inv.docType === 'invoice' ? 'Create corrected invoice' : 'Create corrected note'} ar={inv.docType === 'invoice' ? 'إنشاء فاتورة مصححة' : 'إنشاء إشعار مصحح'} />
+              </button>{' '}
+              <span className="muted"><Bi en="A brand-new document with new numbers, filled in from this one." ar="مستند جديد بأرقام جديدة، معبأ من هذا المستند." /></span>
+            </p>
+          )
+        )
+      )}
+      {inv.correctionOf && (
+        <p className="zst-line muted"><Bi en="This corrects" ar="هذا تصحيح للمستند" /> <Link to={`/invoices/${inv.correctionOf}`}>{inv.correctionOfNumber}</Link></p>
       )}
     </section>
   );
 }
 
-export default function ZatcaPanel({ inv, isOwner, canCorrect, onCorrect }) {
-  const z = inv.zatca;
-  if (!z || inv.status !== 'issued') return null;
-  const clearance = z.channel === 'clearance';
-  const next = z.nextAttemptAt ? riyadhDate(z.nextAttemptAt, true) : '';
+// ---- activity (the owner sees every exchange with ZATCA)
+
+function Row({ e, sameAsCard }) {
+  const [open, setOpen] = useState(false); // collapsed by default
+  const result = RESULT[e.result] || { en: e.result, ar: e.result };
+  const id = `zact-${e.id}`;
   return (
     <>
-      {z.status === 'pending' && (
-        <div className={`zatca-banner ${z.overdue ? 'is-bad' : 'is-wait'}`} role="status">
-          <strong>
-            {clearance
-              ? <Bi en="Waiting for ZATCA clearance" ar="بانتظار تصريح الهيئة" />
-              : <Bi en="Waiting to be reported to ZATCA" ar="بانتظار الإبلاغ إلى الهيئة" />}
-          </strong>
-          <p>
-            {clearance
-              ? <BiLines en="Download, print, email, link and WhatsApp sharing are switched off until ZATCA clears this invoice." ar="التنزيل والطباعة والبريد والرابط والواتساب متوقفة حتى تصرّح الهيئة بهذه الفاتورة." />
-              : <BiLines en="This invoice can be given to the customer now. It is being reported to ZATCA in the background, and must be reported within 24 hours of issue." ar="يمكن تسليم هذه الفاتورة للعميل الآن. يجري إبلاغ الهيئة بها في الخلفية، ويجب إبلاغها خلال 24 ساعة من الإصدار." />}
-          </p>
-          {z.attempts > 0 && (
-            <p className="muted"><BiLines en={`ZATCA has not accepted it yet (tries so far: ${z.attempts}).${next ? ` Next try: ${next}.` : ''}`} ar={`لم تقبلها الهيئة بعد (المحاولات حتى الآن: ${z.attempts}).${next ? ` المحاولة القادمة: ${next}.` : ''}`} /></p>
-          )}
-          {z.overdue && <p><b><BiLines en="It is still not reported 12 hours after it was issued. Support has been told." ar="لا تزال غير مُبلَّغ عنها بعد 12 ساعة من إصدارها. تم إبلاغ الدعم." /></b></p>}
-        </div>
+      <tr className={open ? 'is-open' : ''}>
+        <td className="zact-n" data-col="n">
+          <button type="button" className="zact-toggle" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+            <span className="zact-chev" aria-hidden="true">›</span>
+            <span className="zact-num">{e.attempt}</span>
+            <span className="zact-toggle-text"><Bi en={open ? 'Hide messages' : 'Show messages'} ar={open ? 'إخفاء الرسائل' : 'عرض الرسائل'} /></span>
+          </button>
+        </td>
+        <td><span className="zact-lbl"><Bi en="Sent" ar="أُرسل" /></span><bdi dir="ltr">{riyadhDate(e.requestAt, true)}</bdi></td>
+        <td><span className="zact-lbl"><Bi en="Answered" ar="وصل الرد" /></span>{e.responseAt ? <bdi dir="ltr">{riyadhDate(e.responseAt, true)}</bdi> : '—'}</td>
+        <td className="zact-result"><span className="zact-lbl"><Bi en="Result" ar="النتيجة" /></span><Bi {...result} /></td>
+        <td className="num"><span className="zact-lbl"><Bi en="Status code" ar="رمز الحالة" /></span>{e.httpStatus || '—'}</td>
+      </tr>
+      {open && (
+        <tr className="zact-detail" id={id}>
+          <td colSpan={5}>
+            {e.note && <p className="zst-line muted">{e.note}</p>}
+            {sameAsCard
+              ? <p className="zst-line muted"><BiLines en="These are the messages shown in the ZATCA card above." ar="هذه هي الرسائل الظاهرة في بطاقة الهيئة أعلاه." /></p>
+              : e.messages?.length
+                ? <ZatcaMessages items={e.messages} />
+                : !e.note && <p className="zst-line muted"><Bi en="No messages from ZATCA for this attempt." ar="لا توجد رسائل من الهيئة لهذه المحاولة." /></p>}
+          </td>
+        </tr>
       )}
-      {z.status === 'cleared' && (
-        <div className="zatca-banner is-ok" role="status">
-          <strong><Bi en="Cleared by ZATCA" ar="تم التصريح من الهيئة" /></strong>
-          {z.clearedCopyMissing && <p className="muted"><BiLines en="ZATCA already had this invoice, so it did not send its stamped copy back. The PDF uses our signed copy." ar="كانت الفاتورة لدى الهيئة مسبقًا ولم ترسل نسختها المختومة. يستخدم ملف PDF نسختنا الموقّعة." /></p>}
-        </div>
-      )}
-      {z.status === 'reported' && (
-        <div className="zatca-banner is-ok" role="status">
-          <strong><Bi en="Reported to ZATCA" ar="تم الإبلاغ إلى الهيئة" /></strong>
-          {z.duplicateAccepted && <p className="muted"><BiLines en="ZATCA already had this document, so it was recorded as accepted." ar="كان المستند لدى الهيئة مسبقًا، لذلك سُجّل كمقبول." /></p>}
-        </div>
-      )}
-      {z.status === 'rejected' && (
-        <div className="zatca-banner is-bad" role="alert">
-          <strong><Bi en="Rejected by ZATCA" ar="مرفوضة من الهيئة" /></strong>
-          <p><BiLines en="This document cannot be downloaded, printed, emailed or shared, and it cannot be changed or deleted. It stays in your records as rejected." ar="لا يمكن تنزيل هذا المستند أو طباعته أو إرساله أو مشاركته، ولا يمكن تعديله أو حذفه. يبقى في سجلاتك كمستند مرفوض." /></p>
-          <ZatcaMessages items={z.errors} />
-          {inv.correctedByNumber ? (
-            <p><Bi en="Corrected by" ar="تم تصحيحه بالمستند" /> <Link to={`/invoices/${inv.correctedById}`}>{inv.correctedByNumber}</Link></p>
-          ) : (
-            canCorrect && (
-              <p>
-                <button type="button" className="primary" onClick={onCorrect}>
-                  <Bi en={inv.docType === 'invoice' ? 'Create corrected invoice' : 'Create corrected note'} ar={inv.docType === 'invoice' ? 'إنشاء فاتورة مصححة' : 'إنشاء إشعار مصحح'} />
-                </button>{' '}
-                <span className="muted"><Bi en="A brand-new document with new numbers, filled in from this one." ar="مستند جديد بأرقام جديدة، معبأ من هذا المستند." /></span>
-              </p>
-            )
-          )}
-        </div>
-      )}
-      {inv.correctionOf && (
-        <p className="muted"><Bi en="This corrects" ar="هذا تصحيح للمستند" /> <Link to={`/invoices/${inv.correctionOf}`}>{inv.correctionOfNumber}</Link></p>
-      )}
-      {['cleared', 'reported'].includes(z.status) && z.warnings?.length > 0 && (
-        <div className="zatca-banner is-warn">
-          <strong><Bi en="Accepted with warnings" ar="مقبولة مع تحذيرات" /></strong>
-          <ZatcaMessages items={z.warnings} />
-        </div>
-      )}
-      {isOwner && <Activity inv={inv} />}
     </>
   );
 }
+
+export function ZatcaActivity({ inv }) {
+  const z = inv.zatca;
+  const load = useLoad(() => api.getZatcaActivity(inv.id), [inv.id, z?.status, z?.attempts]);
+  if (!z || inv.status !== 'issued') return null;
+  const exchanges = load.status === 'ready' ? load.data.exchanges : [];
+  // the attempt that gave the answer the card above already shows
+  const decided = ['reported', 'cleared', 'rejected'].includes(z.status) ? [...exchanges].reverse().find((e) => ['accepted', 'duplicate', 'rejected'].includes(e.result))?.id : null;
+  return (
+    <section className="card doc-card zact" aria-label="ZATCA activity">
+      <h2><Bi en="ZATCA activity" ar="نشاط الهيئة" /></h2>
+      {load.status === 'loading' && <p className="muted"><Bi en="Loading…" ar="جارٍ التحميل…" /></p>}
+      {load.status === 'error' && <p className="muted"><Bi en="Could not load the activity." ar="تعذر تحميل النشاط." /></p>}
+      {load.status === 'ready' && exchanges.length === 0 && <p className="muted"><Bi en="Nothing has been sent to ZATCA yet." ar="لم يُرسل أي شيء إلى الهيئة بعد." /></p>}
+      {exchanges.length > 0 && (
+        <table className="zact-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th><Bi en="Sent" ar="أُرسل" /></th>
+              <th><Bi en="Answered" ar="وصل الرد" /></th>
+              <th><Bi en="Result" ar="النتيجة" /></th>
+              <th className="num"><Bi en="Status code" ar="رمز الحالة" /></th>
+            </tr>
+          </thead>
+          <tbody>
+            {exchanges.map((e) => <Row key={e.id} e={e} sameAsCard={e.id === decided && (e.messages?.length || 0) > 0} />)}
+          </tbody>
+        </table>
+      )}
+    </section>
+  );
+}
+
+// the old single entry point: status card only (the activity now sits at the bottom of the page)
+export default ZatcaStatusCard;

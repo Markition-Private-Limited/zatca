@@ -188,13 +188,53 @@ describe('Invoices, notes, QR, PDF, sharing and reports', { skip }, () => {
     it('refuses a standard invoice without the buyer\'s name, VAT number or full address, and accepts a complete one', async () => {
       const r = await call('POST', '/api/invoices', A.owner, { invoiceType: 'standard', lines: [line()], buyer: { nameEn: '' } });
       assert.equal(r.status, 400);
-      for (const k of ['buyer.nameEn', 'buyer.vatNumber', 'buyer.address.buildingNumber', 'buyer.address.streetName', 'buyer.address.district', 'buyer.address.city', 'buyer.address.postalCode', 'buyer.address.additionalNumber']) {
+      for (const k of ['buyer.nameEn', 'buyer.vatNumber', 'buyer.address.buildingNumber', 'buyer.address.streetName', 'buyer.address.district', 'buyer.address.city', 'buyer.address.postalCode']) {
         assert.ok(r.body.fields[k], `${k} should be reported`);
       }
+      assert.ok(!r.body.fields['buyer.address.additionalNumber'], 'the additional number is optional');
+      // ... but when it is filled in, it must be 4 digits; and a buyer CR number must be 10 digits
+      const odd = standardBody([line()]);
+      odd.buyer.address.additionalNumber = '12';
+      assert.ok((await call('POST', '/api/invoices', A.owner, odd)).body.fields['buyer.address.additionalNumber']);
+      const noPlot = standardBody([line()]);
+      noPlot.buyer.address.additionalNumber = '';
+      assert.equal((await call('POST', '/api/invoices', A.owner, noPlot)).status, 201);
+      const cr = standardBody([line()]);
+      cr.buyer.idType = 'CRN';
+      cr.buyer.idNumber = '123';
+      assert.match((await call('POST', '/api/invoices', A.owner, cr)).body.fields['buyer.idNumber'], /10 digits/);
+      cr.buyer.idNumber = '1010123456';
+      assert.equal((await call('POST', '/api/invoices', A.owner, cr)).status, 201);
       const bad = standardBody([line()]);
       bad.buyer.vatNumber = '12345';
       assert.ok((await call('POST', '/api/invoices', A.owner, bad)).body.fields['buyer.vatNumber']);
       assert.equal((await call('POST', '/api/invoices', A.owner, standardBody())).status, 201);
+    });
+
+    it('checks the CR number before saving (exactly 10 digits, as ZATCA wants), and the additional number is optional', async () => {
+      const address = { buildingNumber: '1111', streetName: 'Main Street', district: 'Olaya', city: 'Riyadh', postalCode: '12211', additionalNumber: '2222' };
+      const profile = (o = {}) => ({ legalNameEn: 'Al Manar Trading', legalNameAr: 'المنار للتجارة', vatNumber: '300000000000003', crNumber: '1010000000', address, ...o });
+      for (const bad of ['123', '10100100001', 'ABCDEFGHIJ', '١٠١٠٠١٠٠٠٠', '101001000a', '1010 10000']) {
+        const r = await call('PUT', '/api/company', A.owner, profile({ crNumber: bad }));
+        assert.equal(r.status, 400, `CR ${JSON.stringify(bad)} was accepted`);
+        assert.match(r.body.fields.crNumber, /10 digits/);
+      }
+      assert.equal((await call('PUT', '/api/company', A.owner, profile({ crNumber: ' 1010000000 ' }))).status, 200, 'spaces around it are trimmed');
+      // an empty additional number is fine for the seller; a wrong one is not
+      const noPlot = await call('PUT', '/api/company', A.owner, profile({ address: { ...address, additionalNumber: '' } }));
+      assert.equal(noPlot.status, 200, JSON.stringify(noPlot.body));
+      assert.deepEqual(noPlot.body.company.addressProblems, {});
+      assert.equal(noPlot.body.company.isProfileComplete, true);
+      assert.ok((await call('PUT', '/api/company', A.owner, profile({ address: { ...address, additionalNumber: '12' } }))).body.fields['address.additionalNumber']);
+      assert.equal((await call('PUT', '/api/company', A.owner, profile())).status, 200);
+      // a new, empty company has no address problems to show; a saved address that breaks a rule does
+      const { Company } = await import('./models/Company.js');
+      assert.deepEqual(new Company({}).addressRuleProblems(), {});
+      assert.deepEqual(Object.keys(new Company({ address: { buildingNumber: '12' } }).addressRuleProblems()), ['buildingNumber']);
+      // a customer's CR number
+      const cust = (o) => ({ type: 'business', nameEn: 'CR Customer', vatNumber: '300000000000003', idType: 'CRN', buildingNumber: '1234', streetName: 'S', district: 'D', city: 'Riyadh', postalCode: '12211', ...o });
+      assert.match((await call('POST', '/api/customers', A.owner, cust({ idNumber: '12345' }))).body.fields.idNumber, /10 digits/);
+      assert.equal((await call('POST', '/api/customers', A.owner, cust({ idNumber: '1010123456', additionalNumber: '' }))).status, 201, 'a business customer without an additional number is fine');
     });
 
     it('accepts a simplified invoice with no buyer details at all, and still checks a VAT number if one is typed', async () => {
@@ -987,7 +1027,7 @@ describe('Dashboard and reports', { skip }, () => {
 
   it('counts customers once per month: active customers this month against last month', async () => {
     const cust = (await call('POST', '/api/customers', D.owner, {
-      type: 'business', nameEn: 'Repeat Buyer', vatNumber: '300000000000003', idType: 'CRN', idNumber: '1',
+      type: 'business', nameEn: 'Repeat Buyer', vatNumber: '300000000000003', idType: 'CRN', idNumber: '1010123456',
       buildingNumber: '1234', streetName: 'S', district: 'D', city: 'Riyadh', postalCode: '12211', additionalNumber: '5678',
     })).body.customer;
     const id = cust._id || cust.id;

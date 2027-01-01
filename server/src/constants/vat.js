@@ -51,5 +51,13 @@ export const EXEMPTION_REASONS = Object.freeze([
 
 export const reasonsFor = (category) => EXEMPTION_REASONS.filter((r) => r.category === category);
 
+// The commercial registration number (scheme "CRN", seller or buyer): exactly 10 digits. Checked on ZATCA's real sandbox:
+// any other value (short, long, letters, Arabic digits) gets the warning BR-KSA-F-08. (The sandbox also warns BR-KSA-F-13
+// for some 10-digit values such as 0000000000, 1111111111, 1234567890 or one starting with 0; ZATCA does not publish that
+// rule, so it is not enforced here.)
+export const CRN_PATTERN = /^\d{10}$/;
+export const CRN_MESSAGE = 'The commercial registration (CR) number must be exactly 10 digits.';
+export const crnProblem = (value) => (CRN_PATTERN.test(String(value ?? '').trim()) ? '' : CRN_MESSAGE);
+
 // ZATCA's "other buyer ID" types (the scheme IDs of an invoice's buyer)
 export const CUSTOMER_ID_TYPES = Object.freeze(['CRN', 'TIN', 'MOM', 'MLS', '700', 'SAG', 'NAT', 'GCC', 'IQA', 'PAS', 'OTH']);

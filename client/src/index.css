@@ -1573,6 +1573,21 @@ a.button-link.whatsapp:hover { background: #17803f; }
 .customer-history { margin-top: 18px; }
 .customer-history h3 { margin: 0 0 8px; font-size: 15px; }
 
+/* a dropdown inside a pop-up looks like the other fields, not like a purple button */
+.modal button.period-trigger { display: flex; align-items: center; justify-content: flex-start; gap: 8px; width: 100%; height: 44px; margin: 0; padding: 0 12px; border: 0.8px solid #dcd6e7; border-radius: 8px; background: var(--card-bg); color: var(--text); font-size: 14px; font-weight: 400; white-space: nowrap; overflow: hidden; }
+.modal button.period-trigger:hover:not(:disabled) { background: #f6f2ff; }
+.modal button.period-trigger:focus-visible { outline: none; border-color: var(--purple); box-shadow: 0 0 0 3px var(--purple-tint); }
+.modal .period-trigger > span { overflow: hidden; text-overflow: ellipsis; }
+.note-reference { margin: 12px 0; padding: 10px 14px; border: 0.8px solid var(--border); border-radius: 10px; background: #faf9fd; font-size: 13px; }
+.note-reference summary { cursor: pointer; font-weight: 600; color: var(--text-muted); }
+.note-reference table { width: 100%; margin-top: 8px; border-collapse: collapse; }
+.note-reference td { padding: 4px 0; color: var(--text-muted); }
+.note-reference td.num { text-align: end; white-space: nowrap; }
+.note-name-edit { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.note-name-edit .inv-cell-label { display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 4px; }
+.note-name-edit input { width: 100%; height: 44px; margin: 0; padding: 0 12px; border: 0.8px solid #dcd6e7; border-radius: 8px; font: inherit; font-size: 14px; }
+.note-vat { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
+.note-vat .inv-cell-label { display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 4px; }
 .note-lines { display: grid; gap: 10px; margin: 12px 0; }
 .note-line { display: grid; grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)) 36px; gap: 8px; align-items: end; padding: 10px 0; border-top: 0.8px solid var(--border); }
 .note-line label { display: grid; gap: 4px; margin: 0; }
@@ -1660,13 +1675,13 @@ button.new-invoice svg { width: 18px; height: 18px; flex: 0 0 auto; }
 .zs-reason { display: block; margin-top: 4px; color: var(--error-text); font-weight: 400; }
 .zs-note { font-size: 12.5px; color: var(--text-muted); margin-top: 14px; }
 
-/* ---------- Phase 2 reminder banner (under the top bar, in the page flow; never covers content) ---------- */
-.zatca-banner { position: sticky; top: 0; z-index: 30; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 32px; background: #b3261e; color: #fff; font-size: 13.5px; line-height: 1.4; }
-.zatca-banner-text { flex: 1 1 260px; min-width: 0; }
-.zatca-banner .ar { line-height: 1.5; }
-.zatca-banner-btn { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 14px; border-radius: 8px; background: #fff; color: #b3261e; font-weight: 700; font-size: 13.5px; text-decoration: none; }
-.zatca-banner-btn:hover { background: #fdecea; }
-@media (max-width: 900px) { .zatca-banner { padding: 10px 16px; } .zatca-banner-btn { width: 100%; } }
+/* ---------- Phase 2 reminder banner (red, in the page flow under the top bar: it never covers headings or content) ---------- */
+.phase2-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 32px; background: #b3261e; color: #fff; font-size: 13.5px; line-height: 1.4; }
+.phase2-banner-text { flex: 1 1 260px; min-width: 0; }
+.phase2-banner .ar { line-height: 1.5; }
+.phase2-banner-btn { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 14px; border-radius: 8px; background: #fff; color: #b3261e; font-weight: 700; font-size: 13.5px; text-decoration: none; }
+.phase2-banner-btn:hover { background: #fdecea; }
+@media (max-width: 900px) { .phase2-banner { padding: 10px 16px; } .phase2-banner-btn { width: 100%; } }
 .zs-workaround { border-color: #e0a29d; background: #fffafa; }
 .zs-sandbox-vat.ok { border-color: #b7d7bf; background: #f7fcf8; }
 .zs-sandbox-vat.bad { border-color: #e0a29d; background: #fffafa; }
@@ -1688,21 +1703,54 @@ button.new-invoice svg { width: 18px; height: 18px; flex: 0 0 auto; }
 .staging-label { position: fixed; right: 10px; bottom: 10px; z-index: 9999; pointer-events: none; padding: 4px 10px; border-radius: 999px; background: #1f1f1f; color: #ffd45e; font-size: 11.5px; font-weight: 700; letter-spacing: .02em; box-shadow: 0 1px 4px rgba(0,0,0,.3); opacity: .92; }
 .staging-label .ar { margin-inline-start: 6px; font-weight: 600; }
 
-/* ZATCA status on a document: banner, plain-language messages, activity */
-.zatca-banner { border: 0.8px solid #e6dcc4; background: #fff9ec; color: #6b4a00; border-radius: 12px; padding: 12px 16px; margin: 0 0 16px; }
-.zatca-banner p { margin: 6px 0 0; }
-.zatca-banner.is-ok { background: #eefaf3; border-color: #bfe5cd; color: #17633f; }
-.zatca-banner.is-bad { background: #fdecea; border-color: #e0a29d; color: #8f1d17; }
-.zatca-banner.is-warn { background: #fff9ec; border-color: #e6dcc4; color: #6b4a00; }
-.zatca-messages { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
-.zatca-messages li { border-inline-start: 3px solid currentColor; padding: 2px 10px; background: rgba(255, 255, 255, 0.55); border-radius: 6px; color: var(--ink, #1f1b2d); }
-.zatca-messages li.is-error { border-color: #b3261e; }
-.zatca-messages li.is-warning { border-color: #c98a00; }
-.zatca-messages li.is-info { border-color: #7a7490; }
-.zatca-fix { margin: 4px 0 0; font-size: 13px; }
-.zatca-original { margin: 4px 0 0; font-size: 12px; word-break: break-word; }
-.zatca-activity { margin-bottom: 16px; }
-.zatca-activity .sub { display: block; font-size: 11px; color: #7a7490; }
+/* ZATCA status card (top of the invoice page) */
+.card.zst { margin: 0 0 16px; padding: 20px; border-radius: 16px; border-inline-start: 4px solid var(--zst, #c98a00); }
+.zst-ok { --zst: #1f8f5b; } .zst-wait { --zst: #c98a00; } .zst-bad { --zst: #b3261e; }
+.zst-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.card.zst h2.zst-title { margin: 0; font-size: 12.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); }
+.zst-word { font-size: 20px; font-weight: 700; line-height: 1.3; color: var(--zst); }
+.zst-when { margin-inline-start: auto; font-size: 13px; color: var(--text-muted); }
+.zst-summary { margin: 6px 0 0; font-size: 15px; font-weight: 600; }
+.zst-line { margin: 8px 0 0; font-size: 13.5px; }
+.zst .muted { color: var(--text-muted); }
+.zst-messages { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px; }
+.zst-messages li { border-inline-start: 3px solid #7a7490; padding: 4px 12px; background: #faf9fd; border-radius: 6px; }
+.zst-messages li.is-error { border-color: #b3261e; }
+.zst-messages li.is-warning { border-color: #c98a00; }
+.zst-msg-main { font-size: 14px; }
+.zst-fix { margin: 4px 0 0; font-size: 13px; }
+.zst-original { margin: 4px 0 0; font-size: 11.5px; line-height: 1.45; color: var(--text-muted); word-break: break-word; }
+.zst-notes { margin-top: 12px; }
+.zst-notes summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--text-muted); }
+.zst-correct button { margin-inline-end: 6px; }
+
+/* ZATCA activity (bottom of the invoice page; same card as the others) */
+.card.zact { margin: 16px 0 0; }
+.zact-table { width: 100%; border-collapse: collapse; }
+.zact-table th { text-align: start; padding: 8px 10px; font-size: 12px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; color: var(--text-muted); border-bottom: 0.8px solid var(--border); white-space: nowrap; }
+.zact-table td { padding: 10px; border-bottom: 0.8px solid var(--border); vertical-align: middle; white-space: nowrap; font-size: 14px; }
+.zact-table th.num, .zact-table td.num { text-align: end; }
+.zact-table tr:last-child td { border-bottom: 0; }
+.zact-toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 0; margin: 0; padding: 4px 6px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.zact-chev { display: inline-block; font-size: 18px; line-height: 1; transition: transform 0.15s; }
+html[dir='rtl'] .zact-chev { transform: scaleX(-1); }
+.zact-toggle[aria-expanded='true'] .zact-chev { transform: rotate(90deg); }
+.zact-toggle-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.zact-lbl { display: none; }
+.zact-detail td { white-space: normal; background: #faf9fd; padding: 4px 16px 14px; }
+@media (max-width: 720px) {
+  .zact-table thead { display: none; }
+  .zact-table, .zact-table tbody, .zact-table tr, .zact-table td { display: block; }
+  .zact-table tr:not(.zact-detail) { margin-bottom: 10px; padding: 8px 12px; border: 0.8px solid var(--border); border-radius: 12px; }
+  .zact-table tr.is-open { margin-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+  .zact-table td { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 5px 0; border: 0; white-space: normal; }
+  .zact-table td.zact-n { justify-content: flex-start; padding-bottom: 6px; }
+  .zact-toggle { width: 100%; padding: 2px 0; font-weight: 600; }
+  .zact-toggle-text { position: static; width: auto; height: auto; overflow: visible; clip: auto; margin-inline-start: auto; font-size: 13px; font-weight: 500; color: var(--text-muted); }
+  .zact-lbl { display: inline; font-size: 12px; color: var(--text-muted); }
+  .zact-table tr.zact-detail { margin-bottom: 10px; border: 0.8px solid var(--border); border-top: 0; border-radius: 0 0 12px 12px; background: #faf9fd; }
+  .zact-detail td { display: block; padding: 2px 12px 12px; }
+}
 .zatca-card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 10px; }
 .zatca-stat { display: block; border: 0.8px solid #e4dff0; border-radius: 10px; padding: 10px 12px; text-decoration: none; color: inherit; background: #fff; }
 .zatca-stat strong { display: block; font-size: 22px; line-height: 28px; }

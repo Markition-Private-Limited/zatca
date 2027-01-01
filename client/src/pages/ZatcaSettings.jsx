@@ -86,6 +86,14 @@ function SandboxVat({ s, short = false }) {
           />
         </p>
       )}
+      {s.signingWorkaround && (
+        <p>
+          <BiLines
+            en="ZATCA’s sandbox returns a sample production certificate that does not belong to your signing key. In the sandbox only, documents are signed with the compliance certificate, which does. In simulation and production this never happens: a mismatch stops the setup."
+            ar="تُعيد البيئة التجريبية للهيئة شهادة تشغيل نموذجية لا تخص مفتاح التوقيع لديك. في البيئة التجريبية فقط تُوقَّع المستندات بشهادة الامتثال التي تخص مفتاحك. في بيئتي المحاكاة والإنتاج لا يحدث هذا أبدًا: عدم التطابق يوقف الإعداد."
+          />
+        </p>
+      )}
       {!ok && (
         <p>
           <BiLines en={<>Change it in <Link to="/company-setup">Company settings</Link>, then set up ZATCA (again).</>} ar={<>غيّره من <Link to="/company-setup">إعدادات الشركة</Link>، ثم أعد إعداد الربط بالهيئة.</>} />
@@ -137,7 +145,6 @@ function Wizard({ s, reload }) {
   return (
     <div>
       <Steps current={step} />
-      {step === 1 && <SandboxVat s={s} short={s.vatMatchesSandbox} />}
       {s.status === 'failed' && (
         <div className="error" role="alert"><Message text={s.lastError?.message || 'The setup failed.'} /></div>
       )}
@@ -274,18 +281,6 @@ export default function ZatcaSettings() {
           <SandboxVat s={s} />
 
           {connected && s.stats && <StatsCard stats={s.stats} />}
-
-          {s.signingWorkaround && (
-            <div className="card zs-workaround">
-              <strong><Bi en="Sandbox-only workaround" ar="حل مؤقت للبيئة التجريبية فقط" /></strong>
-              <p>
-                <BiLines
-                  en="ZATCA’s sandbox returns a sample production certificate that does not belong to your signing key. In the sandbox only, documents are signed with the compliance certificate, which does. In simulation and production this never happens: a mismatch stops the setup."
-                  ar="تُعيد البيئة التجريبية للهيئة شهادة تشغيل نموذجية لا تخص مفتاح التوقيع لديك. في البيئة التجريبية فقط تُوقَّع المستندات بشهادة الامتثال التي تخص مفتاحك. في بيئتي المحاكاة والإنتاج لا يحدث هذا أبدًا: عدم التطابق يوقف الإعداد."
-                />
-              </p>
-            </div>
-          )}
 
           {!connected && (
             <div className="card">

@@ -240,10 +240,19 @@ export async function runZatcaJob({ now = dev.now(), budgetMs = Number(process.e
   }
 }
 
-// right after a document is issued: send it without making the person wait
-export function kick(companyId) {
-  if (!autoKick) return;
-  setImmediate(() => processCompany(companyId).catch((err) => console.error('ZATCA send failed:', err.message)));
+// Right after a document is issued. A standard tax invoice needs ZATCA's clearance before it can be shared, so it is sent
+// here, inside the request: the person waits a few seconds and the reply already has ZATCA's answer. A simplified
+// invoice is not sent here: the job (cron-job.org every 5 minutes, or the local timer) reports it. Nothing is ever sent
+// after the reply has gone out, because Vercel stops a function as soon as it has answered.
+// Returns the document as it stands now.
+export async function sendAfterIssue(doc, { budgetMs = 20000 } = {}) {
+  if (!autoKick || !doc?.zatca || channelOf(doc) !== 'clearance') return doc;
+  try {
+    await processCompany(doc.companyId, { deadline: Date.now() + budgetMs });
+  } catch (err) {
+    console.error('ZATCA send failed:', err.message);
+  }
+  return (await Invoice.findById(doc._id)) || doc;
 }
 
 // every minute, locally (not on Vercel: there the cron route does this)

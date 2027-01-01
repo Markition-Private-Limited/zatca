@@ -1,6 +1,6 @@
 import { Customer } from '../models/Customer.js';
 import { Item } from '../models/Item.js';
-import { ALL_VAT_CATEGORIES, CUSTOMER_ID_TYPES, VAT_CATEGORIES } from '../constants/vat.js';
+import { ALL_VAT_CATEGORIES, CUSTOMER_ID_TYPES, VAT_CATEGORIES, crnProblem } from '../constants/vat.js';
 import { computeDocument, REASON_BY_CODE } from './money.js';
 import { isValidEmail, isValidVatNumber } from './validators.js';
 import { isObjectId, str } from './http.js';
@@ -16,7 +16,7 @@ const FULL_ADDRESS = [
   ['district', null, 'Enter the district.'],
   ['city', null, 'Enter the city.'],
   ['postalCode', /^\d{5}$/, 'Postal code must be 5 digits.'],
-  ['additionalNumber', /^\d{4}$/, 'Additional number must be 4 digits.'],
+  ['additionalNumber', /^\d{4}$/, 'Additional number must be 4 digits.', 'optional'],
 ];
 
 const num = (v) => (typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN);
@@ -68,8 +68,9 @@ export function checkBuyer(buyer, invoiceType, errors) {
   if (invoiceType === 'standard') {
     if (!hasName) errors['buyer.nameEn'] = 'Enter the buyer’s name.';
     if (!buyer.vatNumber) errors['buyer.vatNumber'] = 'A standard tax invoice needs the buyer’s VAT number.';
-    for (const [field, pattern, message] of FULL_ADDRESS) {
+    for (const [field, pattern, message, optional] of FULL_ADDRESS) {
       const value = buyer.address[field];
+      if (!value && optional) continue;
       if (!value) errors[`buyer.address.${field}`] = message.startsWith('Enter') ? message : `Enter the ${field.replace(/([A-Z])/g, ' $1').toLowerCase()}.`;
       else if (pattern && !pattern.test(value)) errors[`buyer.address.${field}`] = message;
     }
@@ -77,6 +78,7 @@ export function checkBuyer(buyer, invoiceType, errors) {
   if (buyer.vatNumber && !isValidVatNumber(buyer.vatNumber)) {
     errors['buyer.vatNumber'] = 'VAT number must be exactly 15 digits, starting and ending with 3.';
   }
+  if (buyer.idType === 'CRN' && buyer.idNumber && crnProblem(buyer.idNumber)) errors['buyer.idNumber'] = crnProblem(buyer.idNumber);
   if (buyer.email && !isValidEmail(buyer.email)) errors['buyer.email'] = 'Enter a valid email address.';
 }
 

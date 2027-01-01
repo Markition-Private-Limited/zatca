@@ -42,8 +42,8 @@ function address(a = {}) {
   return `<cac:PostalAddress>
                 <cbc:StreetName>${esc(a.streetName)}</cbc:StreetName>
                 <cbc:BuildingNumber>${esc(a.buildingNumber)}</cbc:BuildingNumber>
-                <cbc:PlotIdentification>${esc(a.additionalNumber)}</cbc:PlotIdentification>
-                <cbc:CitySubdivisionName>${esc(a.district)}</cbc:CitySubdivisionName>
+                ${a.additionalNumber ? `<cbc:PlotIdentification>${esc(a.additionalNumber)}</cbc:PlotIdentification>
+                ` : ''}<cbc:CitySubdivisionName>${esc(a.district)}</cbc:CitySubdivisionName>
                 <cbc:CityName>${esc(a.city)}</cbc:CityName>
                 <cbc:PostalZone>${esc(a.postalCode)}</cbc:PostalZone>
                 <cac:Country>

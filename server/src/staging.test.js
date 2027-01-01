@@ -43,6 +43,15 @@ describe('Staging safeguards', { skip }, () => {
     assert.equal(typeof ok.body.sending, 'object');
   });
 
+  it('cron: "Bearer" then any number of spaces is fine, spaces at the end are ignored, the secret itself is exact', async () => {
+    for (const h of [`Bearer ${SECRET}`, `Bearer   ${SECRET}`, `Bearer ${SECRET}   `, `Bearer     ${SECRET} `]) {
+      assert.equal((await get('/api/cron/zatca', { Authorization: h })).status, 200, JSON.stringify(h));
+    }
+    for (const h of [`Bearer ${SECRET.toUpperCase()}`, `Bearer ${SECRET.slice(1)}`, `Bearer${SECRET}`, `bearer ${SECRET}`, `Bearer ${SECRET} x`, 'Bearer ', 'Bearer    ']) {
+      assert.equal((await get('/api/cron/zatca', { Authorization: h })).status, 401, JSON.stringify(h));
+    }
+  });
+
   it('cron: with no secret set nobody can call it', async () => {
     delete process.env.CRON_SECRET;
     assert.equal((await get('/api/cron/daily', { Authorization: 'Bearer ' })).status, 401);

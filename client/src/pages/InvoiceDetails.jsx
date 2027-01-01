@@ -7,7 +7,7 @@ import { useVat } from '../context/VatContext.jsx';
 import { api, files } from '../api/client.js';
 import { useLoad } from '../data/useLoad.js';
 import { plain, previewTotals, riyadhDate, sar, shownStatus, typeLabel } from '../data/invoiceFormat.js';
-import ZatcaPanel from '../components/ZatcaPanel.jsx';
+import { ZatcaStatusCard, ZatcaActivity } from '../components/ZatcaPanel.jsx';
 import { isViewer } from '../access.js';
 import InfoList from '../components/InfoList.jsx';
 import Dropdown from '../components/Dropdown.jsx';
@@ -192,7 +192,7 @@ function Document({ inv, reload }) {
           <BiLines en="Your trial has ended, so this draft can't be issued." ar="انتهت الفترة التجريبية، لذلك لا يمكن إصدار هذه المسودة." />
         </div>
       )}
-      {!draft && <ZatcaPanel inv={inv} isOwner={isOwner} canCorrect={canCorrect} onCorrect={correct} />}
+      {!draft && <ZatcaStatusCard inv={inv} canCorrect={canCorrect} onCorrect={correct} />}
       {!draft && (
         <p className="locked-note">
           <BiLines
@@ -367,6 +367,8 @@ function Document({ inv, reload }) {
         </section>
       )}
 
+      {!draft && isOwner && <ZatcaActivity inv={inv} />}
+
       {modal === 'delete' && (
         <ConfirmDelete
           title="Delete this draft?"
@@ -485,10 +487,18 @@ function ShareModal({ inv, url, onClose }) {
 
 // ---------------------------------------------------------------- credit and debit notes
 
+const NOTE_CATEGORIES = ['standard', 'zero_rated', 'exempt'];
+const blankNoteLine = () => ({ key: crypto.randomUUID(), itemId: '', custom: true, nameEn: '', nameAr: '', unit: '', quantity: '1', unitPrice: '', discount: '', vatCategory: 'standard', exemptionReasonCode: '' });
+
 function NoteModal({ inv, docType, rate, prefill, onClose, onDone }) {
   const credit = docType === 'credit_note';
+  const { vat } = useVat();
+  const reasons = vat?.exemptionReasons || [];
+  // A debit note adds something new: it starts with no lines, and the invoice is shown only as a reference.
+  // (A corrected note, made from a rejected one, starts with that note's lines.)
+  const fresh = !credit && !prefill;
   const [lines, setLines] = useState(() =>
-    (prefill?.lines || inv.lines).map((l) => ({
+    (fresh ? [] : prefill?.lines || inv.lines).map((l) => ({
       key: crypto.randomUUID(),
       itemId: l.itemId || '',
       nameEn: l.nameEn,
@@ -521,7 +531,7 @@ function NoteModal({ inv, docType, rate, prefill, onClose, onDone }) {
         reasonDetails,
         internalNote,
         ...(prefill ? { correctionOf: prefill.from.id } : {}),
-        lines: lines.map(({ key, itemId, ...l }) => ({ ...l, itemId: itemId || undefined })),
+        lines: lines.map(({ key, itemId, custom, ...l }) => ({ ...l, itemId: itemId || undefined, exemptionReasonCode: l.vatCategory === 'standard' ? '' : l.exemptionReasonCode })),
       });
       onDone(invoice);
     } catch (err) {
@@ -564,10 +574,44 @@ function NoteModal({ inv, docType, rate, prefill, onClose, onDone }) {
       </label>
       <FieldError text={errors.lines} />
 
+      {fresh && (
+        <details className="note-reference">
+          <summary><Bi en={`The original invoice, ${inv.number} (for reference only)`} ar={`الفاتورة الأصلية ${inv.number} (للاطلاع فقط)`} /></summary>
+          <table>
+            <tbody>
+              {inv.lines.map((l, i) => (
+                <tr key={i}>
+                  <td><Name en={l.nameEn || l.nameAr} ar={l.nameAr} /></td>
+                  <td className="num">{plain(l.quantity)} × {plain(l.unitPrice)}</td>
+                  <td className="num">{sar(l.lineTotal ?? l.total ?? 0)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
+      )}
+      {fresh && lines.length === 0 && (
+        <p className="muted"><BiLines en="Add the lines this debit note charges. The invoice’s own lines are not copied." ar="أضف البنود التي يحاسب عليها هذا الإشعار المدين. لا تُنسخ بنود الفاتورة." /></p>
+      )}
+
       <div className="note-lines">
         {lines.map((l, i) => (
           <div className="note-line" key={l.key}>
-            <div className="note-name"><Name en={l.nameEn || l.nameAr} ar={l.nameAr} /></div>
+            {l.custom ? (
+              <div className="note-name note-name-edit">
+                <label>
+                  <span className="inv-cell-label"><Bi en="Item name (English)" ar="اسم الصنف (بالإنجليزية)" /></span>
+                  <input type="text" maxLength={200} value={l.nameEn} onChange={(e) => set(l.key, { nameEn: e.target.value })} />
+                  <FieldError text={errors[`lines.${i}.nameEn`]} />
+                </label>
+                <label>
+                  <span className="inv-cell-label"><Bi en="Item name (Arabic)" ar="اسم الصنف (بالعربية)" /></span>
+                  <input type="text" dir="rtl" maxLength={200} value={l.nameAr} onChange={(e) => set(l.key, { nameAr: e.target.value })} />
+                </label>
+              </div>
+            ) : (
+              <div className="note-name"><Name en={l.nameEn || l.nameAr} ar={l.nameAr} /></div>
+            )}
             <label>
               <span className="inv-cell-label"><Bi en="Qty" ar="الكمية" /></span>
               <input type="number" min="0" step="any" inputMode="decimal" value={l.quantity} onChange={(e) => set(l.key, { quantity: e.target.value })} />
@@ -583,18 +627,49 @@ function NoteModal({ inv, docType, rate, prefill, onClose, onDone }) {
               <input type="number" min="0" step="0.01" inputMode="decimal" value={l.discount} onChange={(e) => set(l.key, { discount: e.target.value })} />
               <FieldError text={errors[`lines.${i}.discount`]} />
             </label>
-            <button type="button" className="inv-remove" aria-label={`Remove line ${i + 1}`} disabled={lines.length === 1} onClick={() => setLines((prev) => prev.filter((x) => x.key !== l.key))}>
+            <button type="button" className="inv-remove" aria-label={`Remove line ${i + 1}`} disabled={!fresh && lines.length === 1} onClick={() => setLines((prev) => prev.filter((x) => x.key !== l.key))}>
               ×
             </button>
+            {l.custom && (
+              <div className="note-vat">
+                <div className="inv-field">
+                  <span className="inv-cell-label"><Bi en="VAT category" ar="فئة الضريبة" /></span>
+                  <Dropdown
+                    label={`VAT category, line ${i + 1}`}
+                    value={l.vatCategory}
+                    onChange={(v) => set(l.key, { vatCategory: v, exemptionReasonCode: '' })}
+                    options={NOTE_CATEGORIES.map((c) => ({ value: c, label: <Bi {...vatLabel(c, rate)} /> }))}
+                  />
+                </div>
+                {l.vatCategory !== 'standard' && (
+                  <div className="inv-field">
+                    <span className="inv-cell-label"><Bi en="Reason (ZATCA)" ar="السبب (هيئة الزكاة)" /> <b className="required">*</b></span>
+                    <Dropdown
+                      label={`Exemption reason, line ${i + 1}`}
+                      placeholder={<Bi en="Choose a reason" ar="اختر السبب" />}
+                      value={l.exemptionReasonCode}
+                      onChange={(v) => set(l.key, { exemptionReasonCode: v })}
+                      options={reasons.filter((r) => r.category === l.vatCategory).map((r) => ({ value: r.code, label: <BiLines en={r.en} ar={r.ar} />, short: r.code }))}
+                    />
+                    <FieldError text={errors[`lines.${i}.exemptionReasonCode`]} />
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         ))}
       </div>
+      {fresh && (
+        <button type="button" className="inv-add" onClick={() => setLines((prev) => [...prev, blankNoteLine()])}>
+          + <Bi en="Add line" ar="إضافة سطر" />
+        </button>
+      )}
 
       <p className="note-total"><Bi en={`Note total (incl. VAT): ${sar(totals.total)}`} ar={`إجمالي الإشعار (شامل الضريبة): ${sar(totals.total)}`} /></p>
       {failure && <div className="error" role="alert"><Message text={failure} /></div>}
       <div className="modal-actions">
         <button type="button" disabled={busy} onClick={onClose}><Bi en="Cancel" ar="إلغاء" /></button>
-        <button type="button" className="primary" disabled={busy || !reasonCode} onClick={submit}>
+        <button type="button" className="primary" disabled={busy || !reasonCode || lines.length === 0} onClick={submit}>
           <Bi en={busy ? 'Issuing…' : credit ? 'Issue credit note' : 'Issue debit note'} ar={busy ? 'جارٍ الإصدار…' : credit ? 'إصدار الإشعار الدائن' : 'إصدار الإشعار المدين'} />
         </button>
       </div>

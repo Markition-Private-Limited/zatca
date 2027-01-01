@@ -10,8 +10,8 @@ export default function ZatcaBanner() {
   if (!user?.company || !z || z.phase === 2) return null;
   const owner = user.role === 'owner';
   return (
-    <div className="zatca-banner" role="alert">
-      <span className="zatca-banner-text">
+    <div className="phase2-banner" role="alert">
+      <span className="phase2-banner-text">
         <strong>
           {z.setupStarted
             ? <BiLines en="ZATCA Phase 2 setup is not finished." ar="لم يكتمل إعداد المرحلة الثانية مع هيئة الزكاة." />
@@ -20,7 +20,7 @@ export default function ZatcaBanner() {
         {!owner && <BiLines en="Ask your workspace owner to set it up." ar="اطلب من مالك مساحة العمل إعداده." />}
       </span>
       {owner && (
-        <Link to="/zatca-settings" className="zatca-banner-btn">
+        <Link to="/zatca-settings" className="phase2-banner-btn">
           <Bi en="Set up now" ar="الإعداد الآن" />
         </Link>
       )}

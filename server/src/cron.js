@@ -17,7 +17,9 @@ const sameText = (a, b) => {
 export function requireCron(req, res, next) {
   const secret = process.env.CRON_SECRET;
   if (!secret || secret.length < 16) return res.status(401).json({ error: 'Not allowed.' });
-  if (!sameText(req.headers.authorization || '', `Bearer ${secret}`)) return res.status(401).json({ error: 'Not allowed.' });
+  // "Bearer", then one or more spaces, then the secret; spaces at the end are ignored. The secret itself must match exactly.
+  const given = /^Bearer +(.*?) *$/.exec(String(req.headers.authorization || ''))?.[1] ?? '';
+  if (!given || !sameText(given, secret)) return res.status(401).json({ error: 'Not allowed.' });
   return next();
 }
 

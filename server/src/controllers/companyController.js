@@ -1,6 +1,9 @@
 import { Company } from '../models/Company.js';
 import { isValidVatNumber, isNonEmptyString, addressProblems } from '../utils/validators.js';
+import { crnProblem } from '../constants/vat.js';
 import { validationFailed } from '../utils/http.js';
+import { ZatcaOnboarding } from '../models/ZatcaOnboarding.js';
+import { AuditLog } from '../models/AuditLog.js';
 
 export async function getCompany(req, res) {
   const company = await Company.findById(req.user.companyId);
@@ -9,16 +12,27 @@ export async function getCompany(req, res) {
 }
 
 export async function updateCompany(req, res) {
-  const { legalNameEn, legalNameAr, vatNumber, crNumber, address } = req.body || {};
+  const { legalNameEn, legalNameAr, vatNumber, crNumber, address, confirmVatChange } = req.body || {};
 
   const company = await Company.findById(req.user.companyId);
   if (!company) return res.status(404).json({ error: 'Company not found.' });
+  let endsConnection = false;
 
   if (vatNumber !== undefined) {
     if (!isValidVatNumber(vatNumber)) {
       return res.status(400).json({
         error: 'VAT number must be exactly 15 digits and both start and end with the digit 3.',
       });
+    }
+    if (vatNumber !== company.vatNumber && company.zatcaPhase === 2) {
+      // The certificate ZATCA issued belongs to the old VAT number. Changing it ends the connection, so the owner must say yes.
+      if (confirmVatChange !== true) {
+        return res.status(409).json({
+          code: 'VAT_CHANGE_DISCONNECTS_ZATCA',
+          error: 'Changing the VAT number disconnects this company from ZATCA. You will need to set up ZATCA again before new documents can be sent. Documents already waiting stay waiting until then.',
+        });
+      }
+      endsConnection = true; // done below, only once everything else in the request has passed
     }
     company.vatNumber = vatNumber;
   }
@@ -41,11 +55,13 @@ export async function updateCompany(req, res) {
     if (!isNonEmptyString(crNumber)) {
       return res.status(400).json({ error: 'CR number is required.' });
     }
+    const crBad = crnProblem(crNumber);
+    if (crBad) return validationFailed(res, { crNumber: crBad });
     company.crNumber = crNumber.trim();
   }
 
   if (address !== undefined) {
-    const required = ['buildingNumber', 'streetName', 'district', 'city', 'postalCode', 'additionalNumber'];
+    const required = ['buildingNumber', 'streetName', 'district', 'city', 'postalCode']; // the additional number may be empty
     for (const field of required) {
       if (address[field] !== undefined && !isNonEmptyString(address[field])) {
         return res.status(400).json({ error: `Address field "${field}" cannot be empty.` });
@@ -57,6 +73,13 @@ export async function updateCompany(req, res) {
     company.address = merged;
   }
 
+  if (endsConnection) {
+    await ZatcaOnboarding.deleteOne({ companyId: company._id });
+    company.zatcaPhase = 1;
+    company.zatcaConnectedAt = undefined;
+    company.zatcaSetupStarted = false;
+    await AuditLog.create({ companyId: company._id, userId: req.user._id, action: 'zatca.disconnected_vat_change', method: req.method, detail: 'The VAT number was changed, so the ZATCA connection was ended.', ip: req.ip || '' }).catch(() => {});
+  }
   await company.save();
   return res.json({ company: toPublicCompany(company) });
 }
@@ -73,7 +96,7 @@ function toPublicCompany(company) {
     isTrialActive: company.isTrialActive(),
     isProfileComplete: company.isProfileComplete(),
     // existing details that break the Saudi address rules (shown on the settings screen; they block the next invoice)
-    addressProblems: company.addressProblems(),
+    addressProblems: company.addressRuleProblems(),
     hasLogo: Boolean(company.logoUpdatedAt),
     logoUpdatedAt: company.logoUpdatedAt || null,
   };

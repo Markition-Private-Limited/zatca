@@ -1,6 +1,6 @@
 import { Customer } from '../models/Customer.js';
 import { Invoice } from '../models/Invoice.js';
-import { CUSTOMER_ID_TYPES } from '../constants/vat.js';
+import { CUSTOMER_ID_TYPES, crnProblem } from '../constants/vat.js';
 import { isValidVatNumber, isValidEmail, addressProblems } from '../utils/validators.js';
 import { str, isObjectId, escapeRegex, validationFailed } from '../utils/http.js';
 
@@ -75,12 +75,13 @@ function readCustomer(body = {}) {
 
   if (data.idType && !CUSTOMER_ID_TYPES.includes(data.idType)) f.idType = 'Choose a valid ID type.';
   if (data.idNumber.length > 50) f.idNumber = 'This is too long.';
+  if (data.idType === 'CRN' && data.idNumber && crnProblem(data.idNumber)) f.idNumber = crnProblem(data.idNumber);
 
   // the national address is required in full for a business and optional for an individual
   const labels = { buildingNumber: 'building number', streetName: 'street', district: 'district', city: 'city', postalCode: 'postal code', additionalNumber: 'additional number' };
   for (const k of ADDRESS_FIELDS) {
     if (!data.address[k]) {
-      if (business) f[k] = `Enter the ${labels[k]}.`;
+      if (business && k !== 'additionalNumber') f[k] = `Enter the ${labels[k]}.`; // the additional number is optional
     } else if (data.address[k].length > 100) {
       f[k] = 'This is too long.';
     }

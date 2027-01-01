@@ -335,4 +335,36 @@ describe('ZATCA Phase 2 setup and signing', { skip }, () => {
     const s = await call('GET', '/api/zatca/phase2', A.owner);
     assert.deepEqual([s.body.phase, s.body.connected, s.body.environment], [2, true, 'sandbox']);
   });
+
+  it('changing the VAT number of a connected company asks first, and ends the ZATCA connection only after the owner says yes', async () => {
+    const before = await M.Company.findById(B.owner.companyId);
+    assert.equal(before.zatcaPhase, 2);
+    const vat = before.vatNumber;
+    const fresh = '310000000000003';
+    // no confirmation: refused, nothing changes
+    const asked = await call('PUT', '/api/company', B.owner, { vatNumber: fresh });
+    assert.equal(asked.status, 409);
+    assert.equal(asked.body.code, 'VAT_CHANGE_DISCONNECTS_ZATCA');
+    assert.match(asked.body.error, /disconnects this company from ZATCA/);
+    let now = await M.Company.findById(B.owner.companyId);
+    assert.deepEqual([now.vatNumber, now.zatcaPhase], [vat, 2]);
+    assert.ok(await M.ZatcaOnboarding.findOne({ companyId: B.owner.companyId }));
+    // the same number again is not a change
+    assert.equal((await call('PUT', '/api/company', B.owner, { vatNumber: vat })).status, 200);
+    // confirmed, but something else in the request is wrong: nothing is disconnected
+    assert.equal((await call('PUT', '/api/company', B.owner, { vatNumber: fresh, confirmVatChange: true, crNumber: '123' })).status, 400);
+    now = await M.Company.findById(B.owner.companyId);
+    assert.deepEqual([now.vatNumber, now.zatcaPhase], [vat, 2]);
+    assert.ok(await M.ZatcaOnboarding.findOne({ companyId: B.owner.companyId }));
+    // confirmed: saved, and the company must set up ZATCA again
+    const done = await call('PUT', '/api/company', B.owner, { vatNumber: fresh, confirmVatChange: true });
+    assert.equal(done.status, 200, JSON.stringify(done.body));
+    now = await M.Company.findById(B.owner.companyId);
+    assert.deepEqual([now.vatNumber, now.zatcaPhase, Boolean(now.zatcaSetupStarted)], [fresh, 1, false]);
+    assert.equal(await M.ZatcaOnboarding.findOne({ companyId: B.owner.companyId }), null);
+    assert.equal(await M.AuditLog.countDocuments({ companyId: B.owner.companyId, action: 'zatca.disconnected_vat_change' }), 1);
+    assert.deepEqual((await call('GET', '/api/auth/me', B.owner)).body.user.company.zatca, { phase: 1, setupStarted: false });
+    const s = await call('GET', '/api/zatca/phase2', B.owner);
+    assert.deepEqual([s.body.phase, s.body.connected], [1, false]);
+  });
 });

@@ -6,6 +6,7 @@ import { isViewer } from '../access.js';
 import { Bi, BiLines, Message, PageTitle } from '../components/Bilingual.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { FieldError } from '../components/RecordStates.jsx';
+import Modal from '../components/Modal.jsx';
 
 const emptyAddress = {
   buildingNumber: '',
@@ -19,7 +20,7 @@ const emptyAddress = {
 
 export default function CompanySetup() {
   const t = useText();
-  const { user } = useAuth();
+  const { user, refresh } = useAuth();
   const readOnly = isViewer(user.role);
 
   const [form, setForm] = useState({
@@ -31,6 +32,10 @@ export default function CompanySetup() {
   });
   const [status, setStatus] = useState(null);
   const [vatTouched, setVatTouched] = useState(false);
+  const [crTouched, setCrTouched] = useState(false);
+  const [confirmVat, setConfirmVat] = useState(false); // the "this disconnects ZATCA" question
+  const [savedProblems, setSavedProblems] = useState({}); // what is wrong with the address that was SAVED (not with what is being typed)
+  const crProblem = /^\d{10}$/.test(form.crNumber) ? null : { en: 'The CR number must be exactly 10 digits.', ar: 'يجب أن يتكوّن رقم السجل التجاري من 10 أرقام بالضبط.' };
   const v = form.vatNumber;
   const vatProblem = /^3\d{13}3$/.test(v) ? null
     : !v ? { en: 'Enter your 15-digit VAT number.', ar: 'أدخل الرقم الضريبي المكوّن من 15 رقمًا.' }
@@ -93,6 +98,7 @@ export default function CompanySetup() {
       });
       setStatus(company);
       // details saved before the Saudi address rules existed: flagged here until they are fixed
+      setSavedProblems(company.addressProblems || {});
       setFieldErrors(Object.fromEntries(Object.entries(company.addressProblems || {}).map(([k, v]) => [`address.${k}`, v])));
     });
   }, []);
@@ -104,24 +110,35 @@ export default function CompanySetup() {
       setFieldErrors((x) => ({ ...x, [`address.${e.target.name}`]: undefined }));
     }
 
-  const onSubmit = async (e) => {
-    e.preventDefault();
+  const save = async (confirmed) => {
     setError('');
     setFieldErrors({});
     setSuccess(null);
-    setVatTouched(true);
-    if (vatProblem) { document.querySelector('input[name=vatNumber]')?.focus(); return; }
     setLoading(true);
     try {
-      const { company } = await api.updateCompany(form);
+      const { company } = await api.updateCompany(confirmed ? { ...form, confirmVatChange: true } : form);
       setStatus(company);
+      setSavedProblems(company.addressProblems || {});
       setSuccess({ en: 'Company profile saved.', ar: 'تم حفظ ملف الشركة.' });
+      if (confirmed) refresh(); // the reminder banner comes back: ZATCA has to be set up again
     } catch (err) {
-      setFieldErrors(err.data?.fields || {});
-      setError(err.data?.fields ? '' : err.data?.error || err.message);
+      if (err.data?.code === 'VAT_CHANGE_DISCONNECTS_ZATCA') setConfirmVat(true);
+      else {
+        setFieldErrors(err.data?.fields || {});
+        setError(err.data?.fields ? '' : err.data?.error || err.message);
+      }
     } finally {
       setLoading(false);
     }
+  };
+
+  const onSubmit = async (e) => {
+    e.preventDefault();
+    setVatTouched(true);
+    setCrTouched(true);
+    if (vatProblem) { document.querySelector('input[name=vatNumber]')?.focus(); return; }
+    if (crProblem) { document.querySelector('input[name=crNumber]')?.focus(); return; }
+    await save(false);
   };
 
   return (
@@ -195,7 +212,21 @@ export default function CompanySetup() {
             </div>
             <div>
               <label><Bi en="CR number" ar="رقم السجل التجاري" /></label>
-              <input name="crNumber" value={form.crNumber} onChange={onField} required />
+              <input
+                name="crNumber"
+                inputMode="numeric"
+                autoComplete="off"
+                maxLength={10}
+                value={form.crNumber}
+                onChange={(e) => setForm({ ...form, crNumber: e.target.value.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, '').slice(0, 10) })}
+                onBlur={() => setCrTouched(true)}
+                required
+                className={crProblem && (crTouched || fieldErrors.crNumber) ? 'invalid' : ''}
+                aria-invalid={crProblem && (crTouched || fieldErrors.crNumber) ? true : undefined}
+              />
+              {crProblem && (crTouched || fieldErrors.crNumber)
+                ? <p className="field-error" style={{ marginTop: 6 }}><BiLines en={crProblem.en} ar={crProblem.ar} /></p>
+                : <p style={{ fontSize: 12.5, color: 'var(--text-muted)', margin: '6px 0 0' }}><BiLines en="Exactly 10 digits." ar="10 أرقام بالضبط." /></p>}
             </div>
           </div>
 
@@ -204,9 +235,9 @@ export default function CompanySetup() {
             <BiLines en="Your registered business address for invoicing." ar="عنوان شركتك المسجل لأغراض الفوترة." />
           </p>
 
-          {Object.values(fieldErrors).some(Boolean) && (
+          {Object.keys(savedProblems).length > 0 && (
             <div className="error" role="alert">
-              <BiLines en="The saved address breaks the Saudi address rules (building number 4 digits, postal code 5 digits, additional number 4 digits). Fix it before the next invoice can be issued." ar="العنوان المحفوظ يخالف قواعد العنوان الوطني السعودي (رقم المبنى 4 أرقام، الرمز البريدي 5 أرقام، الرقم الإضافي 4 أرقام). صحّحه قبل إصدار الفاتورة التالية." />
+              <BiLines en="The saved address breaks the Saudi address rules (building number 4 digits, postal code 5 digits, additional number 4 digits, if you fill it in). Fix it before the next invoice can be issued." ar="العنوان المحفوظ يخالف قواعد العنوان الوطني السعودي (رقم المبنى 4 أرقام، الرمز البريدي 5 أرقام، الرقم الإضافي 4 أرقام إن أدخلته). صحّحه قبل إصدار الفاتورة التالية." />
             </div>
           )}
           <div className="row">
@@ -240,8 +271,8 @@ export default function CompanySetup() {
               <FieldError text={fieldErrors['address.postalCode']} />
             </div>
             <div>
-              <label><Bi en="Additional number" ar="الرقم الإضافي" /></label>
-              <input name="additionalNumber" value={form.address.additionalNumber} onChange={onAddressField} required aria-invalid={Boolean(fieldErrors['address.additionalNumber'])} />
+              <label><Bi en="Additional number (optional)" ar="الرقم الإضافي (اختياري)" /></label>
+              <input name="additionalNumber" value={form.address.additionalNumber} onChange={onAddressField} aria-invalid={Boolean(fieldErrors['address.additionalNumber'])} />
               <FieldError text={fieldErrors['address.additionalNumber']} />
             </div>
           </div>
@@ -255,6 +286,23 @@ export default function CompanySetup() {
         </fieldset>
         </form>
       </div>
+
+      {confirmVat && (
+        <Modal title="Change the VAT number?" titleAr="تغيير الرقم الضريبي؟" onClose={() => setConfirmVat(false)}>
+          <p>
+            <BiLines
+              en="Your company is connected to ZATCA. The ZATCA certificate belongs to the old VAT number, so changing it disconnects ZATCA. You will have to set up ZATCA again before new documents can be sent. Documents that are already waiting stay waiting until then."
+              ar="شركتك متصلة بهيئة الزكاة. شهادة الهيئة تخص الرقم الضريبي القديم، لذلك يؤدي تغييره إلى قطع الاتصال بالهيئة. عليك إعداد الربط بالهيئة من جديد قبل إرسال مستندات جديدة. تبقى المستندات المنتظرة في الانتظار حتى ذلك الحين."
+            />
+          </p>
+          <div className="modal-actions" style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 16 }}>
+            <button type="button" className="secondary" onClick={() => setConfirmVat(false)}><Bi en="Cancel" ar="إلغاء" /></button>
+            <button type="button" className="danger" disabled={loading} onClick={async () => { setConfirmVat(false); await save(true); }}>
+              <Bi en="Change it and disconnect ZATCA" ar="تغييره وقطع الاتصال بالهيئة" />
+            </button>
+          </div>
+        </Modal>
+      )}
 
       <div className="card">
         <h3><Bi en="Branding" ar="الهوية البصرية" /></h3>

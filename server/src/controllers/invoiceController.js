@@ -4,7 +4,7 @@ import { Invoice, INVOICE_TYPES } from '../models/Invoice.js';
 import { Company } from '../models/Company.js';
 import { User } from '../models/User.js';
 import { loadSigningMaterial, sealPhase2 } from '../zatca/issue.js';
-import { kick } from '../zatca/submission.js';
+import { sendAfterIssue } from '../zatca/submission.js';
 import { shareState, SHARE_REFUSAL, zatcaStatusOf } from '../zatca/status.js';
 import { headline } from '../zatca/messages.js';
 import { ZatcaExchange } from '../models/ZatcaExchange.js';
@@ -109,6 +109,7 @@ function zatcaView(o, req) {
     channel: z.channel || (o.invoiceType === 'standard' ? 'clearance' : 'reporting'),
     signedAt: z.signedAt,
     submittedAt: z.submittedAt,
+    lastAttemptAt: z.lastAttemptAt,
     attempts: z.attempts || 0,
     nextAttemptAt: status === 'pending' ? z.nextAttemptAt : undefined,
     warnings: z.warnings || [],
@@ -440,8 +441,7 @@ async function issueDraft(req, draft) {
     return doc;
   });
   await audit(req, 'invoice.issued', issued);
-  if (issued.zatca) kick(issued.companyId);
-  return issued;
+  return sendAfterIssue(issued);
 }
 
 export async function issueInvoice(req, res) {
@@ -556,8 +556,7 @@ export async function createNote(req, res) {
     throw err;
   }
   await audit(req, `${docType}.issued`, issued, `Against ${original.number}.`);
-  if (issued.zatca) kick(issued.companyId);
-  return res.status(201).json({ invoice: await detailOf(req, issued) });
+  return res.status(201).json({ invoice: await detailOf(req, await sendAfterIssue(issued)) });
 }
 
 // ---------- the document itself: PDF, QR, sharing

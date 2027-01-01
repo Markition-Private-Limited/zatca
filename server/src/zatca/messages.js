@@ -51,7 +51,21 @@ const RULES = [
     match: (c) => /^certificate-issuer-name$/i.test(c),
     en: 'ZATCA noted that the signing certificate’s issuer is not the usual one. This is normal in the ZATCA sandbox.',
     ar: 'أشارت الهيئة إلى أن جهة إصدار شهادة التوقيع ليست المعتادة. هذا أمر طبيعي في بيئة التجربة.',
-    who: 'info', fieldEn: 'Nothing to do in the sandbox.', fieldAr: 'لا يوجد إجراء في بيئة التجربة.',
+    who: 'info', sandbox: true, fieldEn: 'Nothing to do in the sandbox.', fieldAr: 'لا يوجد إجراء في بيئة التجربة.',
+  },
+  {
+    id: 'signing-cert-warning',
+    match: (c, t, type) => /^invalid-signing-certificate$/i.test(c) && String(type).toUpperCase() === 'WARNING',
+    en: 'ZATCA noted that the signing certificate is not one of its production certificates. This is normal in the ZATCA sandbox.',
+    ar: 'أشارت الهيئة إلى أن شهادة التوقيع ليست من شهادات التشغيل الخاصة بها. هذا أمر طبيعي في بيئة التجربة.',
+    who: 'info', sandbox: true, fieldEn: 'Nothing to do in the sandbox.', fieldAr: 'لا يوجد إجراء في بيئة التجربة.',
+  },
+  {
+    id: 'cr-number',
+    match: (c) => /^BR-KSA-F-(08|13)$/i.test(c),
+    en: 'ZATCA thinks a commercial registration (CR) number on this document is wrong. A CR number is exactly 10 digits.',
+    ar: 'ترى الهيئة أن رقم السجل التجاري في هذا المستند غير صحيح. رقم السجل التجاري يتكوّن من 10 أرقام بالضبط.',
+    who: 'you', fieldEn: 'Company settings (seller) or Customers (buyer): check the CR number.', fieldAr: 'إعدادات الشركة (البائع) أو العملاء (المشتري): تحقق من رقم السجل التجاري.',
   },
   {
     id: 'signature',
@@ -136,16 +150,16 @@ export function explainMessage(m = {}) {
   const code = String(m.code || '');
   const original = String(m.message || '');
   const type = String(m.type || '').toUpperCase() || 'ERROR';
-  const rule = RULES.find((r) => r.match(code, original));
+  const rule = RULES.find((r) => r.match(code, original, type));
   if (rule) {
-    return { type, code, category: String(m.category || ''), original, id: rule.id, en: rule.en, ar: rule.ar, fieldEn: rule.fieldEn || '', fieldAr: rule.fieldAr || '', who: rule.who };
+    return { type, code, category: String(m.category || ''), original, id: rule.id, en: rule.en, ar: rule.ar, fieldEn: rule.fieldEn || '', fieldAr: rule.fieldAr || '', who: rule.who, sandbox: Boolean(rule.sandbox) };
   }
   const warn = type === 'WARNING';
   return {
     type, code, category: String(m.category || ''), original, id: 'other',
     en: warn ? 'ZATCA accepted the document with a warning. See ZATCA’s message below.' : 'ZATCA did not accept the document. See ZATCA’s message below.',
     ar: warn ? 'قبلت الهيئة المستند مع تحذير. راجع رسالة الهيئة أدناه.' : 'لم تقبل الهيئة المستند. راجع رسالة الهيئة أدناه.',
-    fieldEn: '', fieldAr: '', who: warn ? 'info' : 'support',
+    fieldEn: '', fieldAr: '', who: warn ? 'info' : 'support', sandbox: false,
   };
 }
 

@@ -16,7 +16,7 @@ const addressSchema = new mongoose.Schema(
 
 function isCompleteAddress(address) {
   if (!address) return false;
-  const required = ['buildingNumber', 'streetName', 'district', 'city', 'postalCode', 'additionalNumber'];
+  const required = ['buildingNumber', 'streetName', 'district', 'city', 'postalCode']; // the additional number is optional
   return required.every((field) => Boolean(address[field] && address[field].trim().length > 0));
 }
 
@@ -58,7 +58,12 @@ companySchema.methods.isProfileComplete = function isProfileComplete() {
 
 // what is wrong with the seller address (Saudi rules: 4-digit building number, 5-digit postal code, 4-digit additional number)
 companySchema.methods.addressProblems = function sellerAddressProblems() {
-  return addressProblems(this.address?.toObject ? this.address.toObject() : this.address, { requireAll: true, requireAdditional: true });
+  return addressProblems(this.address?.toObject ? this.address.toObject() : this.address, { requireAll: true });
+};
+
+// only the parts that were entered and break the rules (an empty form breaks nothing)
+companySchema.methods.addressRuleProblems = function sellerAddressRuleProblems() {
+  return addressProblems(this.address?.toObject ? this.address.toObject() : this.address, { requireAll: false });
 };
 
 companySchema.methods.isTrialActive = function isTrialActive() {

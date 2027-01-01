@@ -127,8 +127,8 @@ export default function CustomerModal({ customer, onClose, onSave }) {
         </div>
         <label>
           {form.idType === 'CRN' ? <Label en="CR number" ar="رقم السجل التجاري" /> : <Label en="Other ID number" ar="رقم الهوية الأخرى" />}
-          <input {...field('idNumber')} maxLength={50} placeholder={form.idType === 'CRN' ? t('Commercial registration number', 'رقم السجل التجاري') : ''} value={form.idNumber} onChange={set('idNumber')} />
-          {err('idNumber')}
+          <input {...field('idNumber')} maxLength={form.idType === 'CRN' ? 10 : 50} inputMode={form.idType === 'CRN' ? 'numeric' : undefined} placeholder={form.idType === 'CRN' ? t('Commercial registration number', 'رقم السجل التجاري') : ''} value={form.idNumber} onChange={set('idNumber')} />
+          {err('idNumber') || (form.idType === 'CRN' && <Help en="Exactly 10 digits." ar="10 أرقام بالضبط." />)}
         </label>
 
         <label>
@@ -167,7 +167,7 @@ export default function CustomerModal({ customer, onClose, onSave }) {
           {err('district')}
         </label>
         <label>
-          <Label en="Additional number" ar="الرقم الإضافي" required={business} />
+          <Label en="Additional number (optional)" ar="الرقم الإضافي (اختياري)" />
           <input {...field('additionalNumber')} inputMode="numeric" maxLength={4} placeholder={t('4 digits', 'أربعة أرقام')} value={form.additionalNumber} onChange={set('additionalNumber')} />
           {err('additionalNumber')}
         </label>

@@ -125,10 +125,11 @@ describe('Sending to ZATCA (clearance and reporting)', { skip }, () => {
 
   // ---------------------------------------------------------------- reporting (simplified)
 
-  it('a simplified invoice is shown with its QR at once, without waiting for ZATCA, and is reported in the background', async () => {
+  it('a simplified invoice is shown at once and left for the job; a standard one is cleared before the reply; nothing is sent after a reply', async () => {
+    await M.Invoice.deleteMany({ companyId: A.owner.companyId });
     S.configureSubmission({ autoKick: true });
-    delayMs = 1500; // ZATCA is slow
     try {
+      delayMs = 1500; // ZATCA is slow
       const started = Date.now();
       const inv = await issueSimplified();
       const took = Date.now() - started;
@@ -136,7 +137,12 @@ describe('Sending to ZATCA (clearance and reporting)', { skip }, () => {
       assert.ok(inv.qr, 'the QR is there');
       assert.equal(inv.zatca.status, 'pending');
       assert.equal((await call('GET', `${clientFor(inv)}/pdf`, A.owner)).status, 200, 'a simplified invoice can be given to the customer at once');
-      await new Promise((r) => setTimeout(r, 2600));
+      await new Promise((r) => setTimeout(r, 2200));
+      assert.equal(calls.length, 0, 'nothing is sent in the background after the reply (Vercel would cut it off)');
+      assert.equal((await doc(inv.id || inv._id)).zatca.status, 'pending');
+      // the job (the cron route) sends it
+      delayMs = 0;
+      await run(at(0));
       const d = await doc(inv.id || inv._id);
       assert.equal(d.zatca.status, 'reported');
       assert.equal(d.zatca.channel, 'reporting');
@@ -146,8 +152,15 @@ describe('Sending to ZATCA (clearance and reporting)', { skip }, () => {
       assert.equal(calls[0].uuid, d.uuid);
       assert.equal(calls[0].hash, d.zatca.hash);
       assert.equal(calls[0].xml, d.zatca.xml, 'exactly the signed document');
+      // a standard invoice: the reply itself already has ZATCA's clearance
+      calls.length = 0;
+      const std = await issueStandard();
+      assert.equal(std.zatca.status, 'cleared', 'cleared while the person waited');
+      assert.equal(calls.length, 1);
+      assert.equal(calls[0].kind, 'clearance');
     } finally {
       S.configureSubmission({ autoKick: false });
+      delayMs = 0;
     }
   });
 
@@ -620,6 +633,18 @@ describe('Sending to ZATCA (clearance and reporting)', { skip }, () => {
 });
 
 describe('ZATCA messages in plain language', () => {
+  it('marks only ZATCA\'s test-environment notes as sandbox notes, and explains the CR number warnings', async () => {
+    const { explainMessage } = await import('./messages.js');
+    const w = (code, message = 'x') => explainMessage({ code, message, type: 'WARNING' });
+    assert.equal(w('certificate-issuer-name').sandbox, true);
+    assert.equal(w('invalid-signing-certificate').sandbox, true, 'a warning about the signing certificate is a sandbox note');
+    assert.equal(explainMessage({ code: 'invalid-signing-certificate', message: 'x', type: 'ERROR' }).sandbox, false, 'as an error it is a real problem');
+    for (const code of ['BR-KSA-98', 'BR-KSA-F-08', 'BR-KSA-F-13', 'something-new']) assert.equal(w(code).sandbox, false, code);
+    assert.match(w('BR-KSA-F-08').en, /10 digits/);
+    assert.match(w('BR-KSA-F-13').ar, /10 أرقام/);
+    assert.equal(w('something-new').id, 'other');
+  });
+
   it('explains the common codes in Arabic and English, points to the field, and shows unknown ones as ZATCA wrote them', async () => {
     const { explainMessage } = await import('./messages.js');
     const cases = [
